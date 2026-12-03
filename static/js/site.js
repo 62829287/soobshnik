@@ -544,7 +544,10 @@
       };
 
       dialog.querySelectorAll("[data-report-cancel]").forEach((el) => {
-        el.addEventListener("click", close);
+        el.addEventListener("click", () => {
+          close();
+          if (typeof window.hidePageLoader === "function") window.hidePageLoader();
+        });
       });
 
       dialog.querySelector("[data-report-submit]").addEventListener("click", () => {
@@ -567,6 +570,7 @@
       document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && dialog.classList.contains("is-open")) {
           close();
+          if (typeof window.hidePageLoader === "function") window.hidePageLoader();
         }
       });
 
@@ -670,12 +674,29 @@
       show(custom || "Загрузка…");
     });
 
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (!event.defaultPrevented) return;
+        const anchor = event.target.closest("a[href]");
+        if (anchor) hide();
+      },
+      true
+    );
+
     document.addEventListener("submit", (event) => {
+      if (event.defaultPrevented) {
+        hide();
+        return;
+      }
       const form = event.target;
       if (!(form instanceof HTMLFormElement)) return;
       if (form.getAttribute("data-no-loader") !== null) return;
       if (form.classList.contains("like-form")) return;
       if (form.dataset.submitting === "blocked") return;
+      if (form.hasAttribute("data-report-prompt") && form.dataset.reportReady !== "1") {
+        return;
+      }
       show(form.getAttribute("data-loading-text") || "Загрузка…");
     });
 
@@ -722,16 +743,22 @@
         if (form.dataset.submitting === "1") {
           form.dataset.submitting = "blocked";
           event.preventDefault();
+          if (typeof window.hidePageLoader === "function") window.hidePageLoader();
           return;
         }
 
         const confirmMsg = form.getAttribute("data-confirm");
         if (confirmMsg && !window.confirm(confirmMsg)) {
           event.preventDefault();
+          unlock(form);
+          if (typeof window.hidePageLoader === "function") window.hidePageLoader();
           return;
         }
 
         lockForm(form, event.submitter || null);
+        if (typeof window.showPageLoader === "function") {
+          window.showPageLoader(form.getAttribute("data-loading-text") || "Загрузка…");
+        }
       });
     });
 
