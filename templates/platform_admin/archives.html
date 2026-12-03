@@ -47,7 +47,7 @@
         <td>{{ a.created_at|date:"d.m.Y H:i" }}</td>
         <td>
           {% if a.status == "success" and a.file_path %}
-          <a class="btn btn-ghost" href="{% url 'platform_admin:archive_download' a.id %}">JSON</a>
+          <a class="btn btn-ghost" href="{% url 'platform_admin:archive_download' a.id %}" download data-no-loader>JSON</a>
           {% endif %}
         </td>
       </tr>

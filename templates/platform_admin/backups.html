@@ -69,7 +69,7 @@
         <td>
           {% if b.status == "success" %}
           <div class="backup-actions">
-            <a class="btn btn-ghost" href="{% url 'platform_admin:backup_download' b.id %}">Скачать</a>
+            <a class="btn btn-ghost" href="{% url 'platform_admin:backup_download' b.id %}" download data-no-loader>Скачать</a>
             <details class="restore-box">
               <summary class="btn btn-danger">Восстановить</summary>
               <form method="post" action="{% url 'platform_admin:backup_restore' b.id %}" class="restore-form" data-loading-text="Восстанавливаем БД…">

@@ -651,6 +651,9 @@
       try {
         const url = new URL(anchor.href, window.location.href);
         if (url.origin !== window.location.origin) return true;
+        if (/\/download\/?$/i.test(url.pathname) || /\/download\//i.test(url.pathname)) {
+          return true;
+        }
         if (
           url.pathname === window.location.pathname &&
           url.search === window.location.search &&
