@@ -1,0 +1,76 @@
+{% extends "base_app.html" %}
+{% block title %}Участники — {{ community.name }}{% endblock %}
+{% block workspace_class %}workspace single{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block content %}
+<div class="page-title">
+  <h1>Участники</h1>
+  <a class="btn btn-ghost" href="{% url 'communities:detail' community.slug %}">Назад</a>
+</div>
+
+<section class="panel">
+  <form method="get" class="member-search">
+    <input
+      type="search"
+      name="q"
+      value="{{ q }}"
+      placeholder="ID, логин или ник"
+    >
+    <button class="btn" type="submit">Найти</button>
+    {% if q %}
+      <a class="btn btn-ghost" href="{% url 'communities:members' community.slug %}">Сбросить</a>
+    {% endif %}
+  </form>
+</section>
+
+<section class="panel">
+  <h2>{% if searched %}Результаты{% else %}Список{% endif %}</h2>
+  <div class="stack" style="gap:.75rem">
+    {% for m in results %}
+    <div class="member-row">
+      <a class="member-row-user" href="{% url 'accounts:user_profile' m.user.username %}">
+        {% include "includes/avatar.html" with person=m.user size="sm" %}
+        <div>
+          <strong>{{ m.user.display_name }}</strong>
+          <div class="muted">@{{ m.user.username }}</div>
+        </div>
+      </a>
+      <div class="member-row-meta">
+        {% if m.user_id == owner_id %}
+          <span class="badge">Владелец</span>
+        {% else %}
+          <span class="badge">{{ m.get_role_display }}</span>
+        {% endif %}
+        {% if can_manage and m.user_id != owner_id %}
+          {% if m.role == "admin" or m.role == "moderator" %}
+            <span class="muted" style="font-size:.85rem">Может публиковать</span>
+          {% else %}
+          <label class="can-post-toggle">
+            <input
+              type="checkbox"
+              {% if m.can_post %}checked{% endif %}
+              onchange="this.form.requestSubmit()"
+              form="can-post-{{ m.user_id }}"
+            >
+            <span>Посты</span>
+          </label>
+          <form
+            id="can-post-{{ m.user_id }}"
+            method="post"
+            action="{% url 'communities:member_can_post' community.slug m.user_id %}"
+            class="visually-hidden"
+          >
+            {% csrf_token %}
+            {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+            <input type="hidden" name="can_post" value="{% if m.can_post %}0{% else %}1{% endif %}">
+          </form>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+    {% empty %}
+      <p class="muted">{% if searched %}Никого не найдено.{% else %}Участников пока нет.{% endif %}</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

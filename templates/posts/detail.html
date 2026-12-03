@@ -1,0 +1,46 @@
+{% extends "base_app.html" %}
+{% block title %}{{ post.title|default:"Пост" }} — Сообщник+{% endblock %}
+{% block content %}
+{% include "includes/post_card.html" with post=post liked=liked link_title=False truncate=False delete_next="detail" %}
+
+<section class="panel">
+  <h2>Комментарии</h2>
+  <div>
+    {% for comment in comments %}
+    <div class="comment">
+      {% include "includes/avatar.html" with person=comment.author size="sm" %}
+      <div class="comment-bubble">
+        <div class="comment-head">
+          <div>
+            <strong>{{ comment.author.display_name }}</strong>
+            <span class="muted" style="font-size:.85rem">{{ comment.created_at|date:"d.m.Y H:i" }}</span>
+          </div>
+          {% if comment.can_delete %}
+          <form
+            method="post"
+            action="{% url 'posts:comment_delete' comment.id %}"
+            class="comment-delete-form"
+            data-confirm="Удалить комментарий?"
+          >
+            {% csrf_token %}
+            <button class="btn btn-ghost btn-comment-delete" type="submit" title="Удалить">
+              {% include "includes/icons.html" with name="trash" %}
+            </button>
+          </form>
+          {% endif %}
+        </div>
+        <p style="margin:.35rem 0 0">{{ comment.body }}</p>
+      </div>
+    </div>
+    {% empty %}
+    <p class="muted">Комментариев пока нет.</p>
+    {% endfor %}
+  </div>
+
+  <form method="post" action="{% url 'posts:comment' post.id %}" style="margin-top:1rem">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="btn" type="submit">Отправить</button>
+  </form>
+</section>
+{% endblock %}

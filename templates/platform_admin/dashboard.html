@@ -1,0 +1,113 @@
+{% extends "platform_admin/base_admin.html" %}
+{% block title %}Управление платформой{% endblock %}
+{% block admin_content %}
+<div class="page-title"><h1>Управление</h1></div>
+
+<div class="dash-stats">
+  <div class="dash-stat"><strong>{{ stats.users }}</strong><span>Пользователи</span></div>
+  <div class="dash-stat"><strong>{{ stats.verified_users }}</strong><span>Вериф.</span></div>
+  <div class="dash-stat"><strong>{{ stats.communities }}</strong><span>Сообщества</span></div>
+  <div class="dash-stat"><strong>{{ stats.posts }}</strong><span>Посты</span></div>
+  <div class="dash-stat"><strong>{{ stats.comments }}</strong><span>Коммент.</span></div>
+  <div class="dash-stat"><strong>{{ stats.pending_verifications }}</strong><span>Заявки</span></div>
+  <div class="dash-stat"><strong>{{ stats.hidden_posts }}</strong><span>Скрытые</span></div>
+  <div class="dash-stat"><strong>{{ stats.backups }}</strong><span>Бэкапы</span></div>
+  <div class="dash-stat"><strong>{{ stats.archived_posts }}</strong><span>Архив</span></div>
+  <div class="dash-stat"><strong>{{ stats.audit_events }}</strong><span>Аудит</span></div>
+</div>
+
+<section class="panel dash-chart">
+  <div class="dash-chart-head">
+    <h2>Действия за сегодня</h2>
+    <span class="badge">{{ audit_today_total }} всего</span>
+  </div>
+
+  {% if audit_today_bars %}
+  <div class="dash-func-chart" role="img" aria-label="Количество действий по типам">
+    {% for row in audit_today_bars %}
+    <div class="dash-func-col" title="{{ row.label }}: {{ row.count }}">
+      <strong class="dash-func-count">{{ row.count }}</strong>
+      <div class="dash-func-plot">
+        <div class="dash-func-bar" style="height:{{ row.height }}px"></div>
+      </div>
+      <span class="dash-func-label">{{ row.label }}</span>
+      <span class="dash-func-pct">{{ row.pct }}%</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% if audit_busy_hours %}
+  <p class="dash-hours muted">
+    По времени:
+    {% for h in audit_busy_hours %}
+      <span>{{ h.label }} — {{ h.count }}{% if not forloop.last %},{% endif %}</span>
+    {% endfor %}
+  </p>
+  {% endif %}
+  {% else %}
+  <p class="muted" style="margin:0">Сегодня пока нет событий аудита.</p>
+  {% endif %}
+</section>
+
+<nav class="dash-links">
+  <a href="{% url 'platform_admin:users' %}">Пользователи</a>
+  <a href="{% url 'platform_admin:posts' %}">Посты</a>
+  <a href="{% url 'platform_admin:database' %}">БД</a>
+  <a href="{% url 'platform_admin:backups' %}">Бэкапы</a>
+  <a href="{% url 'platform_admin:archives' %}">Архивы</a>
+  <a href="{% url 'platform_admin:audit' %}">Аудит</a>
+  <a href="{% url 'platform_admin:maintenance' %}">Расписание</a>
+</nav>
+
+<div class="stack" style="margin-top:1rem">
+  <section class="panel">
+    <h2>Новые пользователи</h2>
+    <table class="table">
+      <thead><tr><th>Email</th><th>Логин</th><th>Роль</th><th>Статус</th></tr></thead>
+      <tbody>
+        {% for u in recent_users %}
+        <tr>
+          <td><a href="{% url 'platform_admin:user_edit' u.id %}">{{ u.email }}</a></td>
+          <td>@{{ u.username }}</td>
+          <td>{{ u.role.name|default:"—" }}</td>
+          <td>{% if u.is_identity_verified %}OK{% else %}ожидает{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="panel">
+    <h2>Последние действия</h2>
+    <table class="table">
+      <thead><tr><th>Когда</th><th>Кто</th><th>Что</th></tr></thead>
+      <tbody>
+        {% for log in recent_audit %}
+        <tr>
+          <td>{{ log.created_at|date:"d.m H:i" }}</td>
+          <td>{{ log.actor_username|default:"система" }}</td>
+          <td>{{ log.message }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3" class="muted">Пока пусто</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p><a href="{% url 'platform_admin:audit' %}">Весь журнал →</a></p>
+  </section>
+  <section class="panel">
+    <h2>Свежие посты</h2>
+    <table class="table">
+      <thead><tr><th>Заголовок</th><th>Автор</th><th>Сообщество</th><th></th></tr></thead>
+      <tbody>
+        {% for p in recent_posts %}
+        <tr>
+          <td>{{ p.title|default:"Без заголовка"|truncatechars:40 }}</td>
+          <td>@{{ p.author.username }}</td>
+          <td>{{ p.community.name|default:"—" }}</td>
+          <td><a href="{% url 'platform_admin:post_edit' p.id %}">Изменить</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "platform_admin/base_admin.html" %}
+{% block title %}Расписание обслуживания{% endblock %}
+{% block admin_content %}
+<div class="page-title"><h1>Автобэкап и архивация</h1></div>
+
+<section class="panel">
+  <p class="muted">Проверка заданий в фоне и при активности на сайте.</p>
+  <div class="stats-grid" style="margin:1rem 0">
+    <div class="stat-card">
+      <strong>{% if maintenance.auto_backup_enabled %}ON{% else %}OFF{% endif %}</strong>
+      <span>Автобэкап / {{ maintenance.auto_backup_interval_hours }} ч</span>
+    </div>
+    <div class="stat-card">
+      <strong>{{ maintenance.last_auto_backup_at|date:"d.m H:i"|default:"—" }}</strong>
+      <span>Последний автобэкап</span>
+    </div>
+    <div class="stat-card">
+      <strong>{% if maintenance.auto_archive_enabled %}ON{% else %}OFF{% endif %}</strong>
+      <span>Автоархив / {{ maintenance.archive_older_than_days }} дн.</span>
+    </div>
+    <div class="stat-card">
+      <strong>{{ maintenance.last_auto_archive_at|date:"d.m H:i"|default:"—" }}</strong>
+      <span>Последняя автоархивация</span>
+    </div>
+  </div>
+  <form method="post" action="{% url 'platform_admin:maintenance_run' %}" class="actions">
+    {% csrf_token %}
+    <button class="btn" type="submit" name="kind" value="backup">Сделать бэкап сейчас</button>
+    <button class="btn btn-ghost" type="submit" name="kind" value="archive">Архивировать сейчас</button>
+    <button class="btn btn-ghost" type="submit" name="kind" value="all">Бэкап + архив</button>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Настройки</h2>
+  <form method="post" class="stack" style="max-width:520px">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+    <p>
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.help_text %}<span class="muted">{{ field.help_text }}</span>{% endif %}
+      {{ field.errors }}
+    </p>
+    {% endfor %}
+    <div class="actions">
+      <button class="btn" type="submit">Сохранить</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

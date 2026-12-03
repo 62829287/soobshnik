@@ -1,0 +1,71 @@
+{% extends "base_app.html" %}
+{% block title %}Жалоба #{{ report.id }}{% endblock %}
+{% block body_class %}app-mode{% if user_can_manage_platform %} admin-mode{% endif %}{% endblock %}
+{% block workspace_class %}workspace single{% if user_can_manage_platform %} admin-workspace{% endif %}{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block content %}
+{% if user_can_manage_platform %}
+<div class="admin-shell">
+  {% include "platform_admin/_nav.html" %}
+  <div class="admin-main">
+{% endif %}
+
+<div class="page-title">
+  <h1>Жалоба #{{ report.id }}</h1>
+  <a class="btn btn-ghost" href="{% url 'posts:reports_queue' %}">К очереди</a>
+</div>
+
+<section class="panel" style="margin-bottom:1rem">
+  <p class="muted" style="margin:0 0 .75rem">
+    Статус: <strong>{{ report.get_status_display }}</strong>
+    · от @{{ report.reporter.username }}
+    · {{ report.created_at|date:"d.m.Y H:i" }}
+  </p>
+  {% if report.reason %}
+  <p style="margin:0"><strong>Причина:</strong> {{ report.reason }}</p>
+  {% else %}
+  <p class="muted" style="margin:0">Причина не указана.</p>
+  {% endif %}
+</section>
+
+{% if target_post %}
+{% include "includes/post_card.html" with post=target_post liked=False link_title=True truncate=False %}
+{% else %}
+<section class="panel">
+  <p class="muted" style="margin:0">Пост #{{ report.post_id }} больше недоступен.</p>
+</section>
+{% endif %}
+
+{% if related %}
+<section class="panel" style="margin-top:1rem">
+  <h3 style="margin-top:0">Другие жалобы на этот пост</h3>
+  <ul class="stack" style="gap:.45rem;margin:0;padding-left:1.1rem">
+    {% for item in related %}
+    <li>@{{ item.reporter.username }} — {{ item.get_status_display }} ({{ item.created_at|date:"d.m.Y H:i" }})</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if report.status == "pending" %}
+<div class="actions" style="margin-top:1rem">
+  {% if target_post %}
+  <form method="post" data-confirm="Скрыть пост и закрыть все жалобы на него?">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="delete">
+    <button class="btn btn-danger" type="submit">Удалить пост</button>
+  </form>
+  {% endif %}
+  <form method="post" data-confirm="Отклонить эту жалобу?">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="dismiss">
+    <button class="btn btn-ghost" type="submit">Отклонить жалобу</button>
+  </form>
+</div>
+{% endif %}
+
+{% if user_can_manage_platform %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

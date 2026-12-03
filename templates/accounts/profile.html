@@ -1,0 +1,88 @@
+{% extends "base_app.html" %}
+{% block title %}{{ profile_user.display_name }} — профиль{% endblock %}
+{% block workspace_class %}workspace single{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block content %}
+<section class="profile-cover"{% if profile_user.background_url %} style="background-image:url('{{ profile_user.background_url }}')"{% endif %}></section>
+<section class="panel profile-sheet">
+  <div class="profile-identity">
+    {% include "includes/avatar.html" with person=profile_user size="lg" %}
+    <div>
+      <h1 class="post-title" style="margin:0">{{ profile_user.display_name }}</h1>
+      <p class="muted" style="margin:.35rem 0">@{{ profile_user.username }}</p>
+      <div class="actions" style="margin:0">
+        {% if profile_user.role %}<span class="badge">{{ profile_user.role.name }}</span>{% endif %}
+        {% if profile_user.is_identity_verified %}<span class="badge">Верифицирован</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  {% if profile_user.bio %}<p class="post-body">{{ profile_user.bio }}</p>{% endif %}
+  {% if profile_user == user %}
+  <div class="actions">
+    <a class="btn" href="{% url 'accounts:profile_edit' %}">Редактировать профиль</a>
+    <a class="btn btn-ghost" href="{% url 'posts:create' %}">Новый личный пост</a>
+    {% if not user.is_email_confirmed %}
+      <a class="btn btn-ghost" href="{% url 'accounts:confirm_email' %}">Подтвердить почту</a>
+    {% elif not user.is_identity_verified %}
+      <a class="btn btn-ghost" href="{% url 'accounts:verification' %}">Верификация</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2 style="margin-top:0">Сообщества</h2>
+  {% if user_communities %}
+  <div class="profile-communities">
+    {% for community in user_communities %}
+    <a class="profile-community-chip" href="{% url 'communities:detail' community.slug %}">
+      {% if community.cover %}
+        <img src="{{ community.cover.url }}" alt="">
+      {% else %}
+        <span class="profile-community-fallback" aria-hidden="true">{{ community.name|slice:":1" }}</span>
+      {% endif %}
+      <span>
+        {{ community.name }}
+        {% if community.owner_id == profile_user.id %}<small>владелец</small>{% endif %}
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted" style="margin:0">
+    {% if profile_user == user %}
+      Нет сообществ. <a href="{% url 'communities:list' %}">Найти</a>
+    {% else %}
+      Нет сообществ.
+    {% endif %}
+  </p>
+  {% endif %}
+</section>
+
+<div class="page-title" style="margin-top:.25rem">
+  <h2>Личная лента</h2>
+</div>
+<div class="stack">
+  {% for post in personal_posts %}
+    {% if post.id in liked_ids %}
+      {% include "includes/post_card.html" with post=post liked=True link_title=True truncate=True delete_next="profile:"|add:profile_user.username %}
+    {% else %}
+      {% include "includes/post_card.html" with post=post liked=False link_title=True truncate=True delete_next="profile:"|add:profile_user.username %}
+    {% endif %}
+  {% empty %}
+  <section class="post-card empty-state">
+    <strong>Постов пока нет</strong>
+    {% if profile_user == user %}
+    <div class="actions" style="justify-content:center">
+      <a class="btn" href="{% url 'posts:create' %}">Написать пост</a>
+    </div>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% if has_more and next_before %}
+<section class="panel archive-load">
+  <a class="btn btn-ghost" href="?before={{ next_before|urlencode }}">Показать ещё</a>
+</section>
+{% endif %}
+{% endblock %}

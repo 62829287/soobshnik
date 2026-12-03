@@ -1,0 +1,12 @@
+{% extends "base_app.html" %}
+{% block body_class %}app-mode admin-mode{% endblock %}
+{% block workspace_class %}workspace single admin-workspace{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block content %}
+<div class="admin-shell">
+  {% include "platform_admin/_nav.html" %}
+  <div class="admin-main">
+    {% block admin_content %}{% endblock %}
+  </div>
+</div>
+{% endblock %}

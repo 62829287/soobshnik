@@ -1,0 +1,41 @@
+<aside class="admin-side">
+  <div class="admin-side-head">
+    <a href="{% url 'platform_admin:dashboard' %}" class="admin-side-title">Панель управления</a>
+    <p class="muted">Суперпользователь</p>
+  </div>
+
+  <div class="admin-group">
+    <div class="admin-group-label">Обзор</div>
+    <a class="admin-link{% if request.resolver_match.url_name == 'dashboard' %} is-active{% endif %}" href="{% url 'platform_admin:dashboard' %}">Главная</a>
+  </div>
+
+  <div class="admin-group">
+    <div class="admin-group-label">Люди</div>
+    <a class="admin-link{% if 'user' in request.resolver_match.url_name %} is-active{% endif %}" href="{% url 'platform_admin:users' %}">Пользователи</a>
+    <a class="admin-link{% if 'role' in request.resolver_match.url_name %} is-active{% endif %}" href="{% url 'platform_admin:roles' %}">Роли</a>
+    <a class="admin-link{% if 'verification' in request.resolver_match.url_name %} is-active{% endif %}" href="{% url 'accounts:verification_queue' %}">
+      Верификации
+      {% if pending_verifications_count %}<span class="nav-dot" aria-label="Есть заявки"></span>{% endif %}
+    </a>
+  </div>
+
+  <div class="admin-group">
+    <div class="admin-group-label">Контент</div>
+    <a class="admin-link{% if request.resolver_match.url_name == 'communities' or request.resolver_match.url_name == 'community_edit' %} is-active{% endif %}" href="{% url 'platform_admin:communities' %}">Сообщества</a>
+    <a class="admin-link{% if request.resolver_match.url_name == 'posts' or request.resolver_match.url_name == 'post_edit' or request.resolver_match.url_name == 'post_hide' %} is-active{% endif %}" href="{% url 'platform_admin:posts' %}">Посты</a>
+    <a class="admin-link{% if 'comment' in request.resolver_match.url_name %} is-active{% endif %}" href="{% url 'platform_admin:comments' %}">Комментарии</a>
+    <a class="admin-link{% if request.resolver_match.url_name == 'reports_queue' or request.resolver_match.url_name == 'report_detail' %} is-active{% endif %}" href="{% url 'posts:reports_queue' %}">
+      Жалобы
+      {% if pending_reports_count %}<span class="nav-dot" aria-label="Есть жалобы"></span>{% endif %}
+    </a>
+  </div>
+
+  <div class="admin-group">
+    <div class="admin-group-label">Система</div>
+    <a class="admin-link{% if request.resolver_match.url_name == 'database' %} is-active{% endif %}" href="{% url 'platform_admin:database' %}">БД и скорость</a>
+    <a class="admin-link{% if 'backup' in request.resolver_match.url_name %} is-active{% endif %}" href="{% url 'platform_admin:backups' %}">Бэкапы</a>
+    <a class="admin-link{% if 'archive' in request.resolver_match.url_name or request.resolver_match.url_name == 'post_unarchive' %} is-active{% endif %}" href="{% url 'platform_admin:archives' %}">Архивы</a>
+    <a class="admin-link{% if request.resolver_match.url_name == 'audit' %} is-active{% endif %}" href="{% url 'platform_admin:audit' %}">Аудит</a>
+    <a class="admin-link{% if 'maintenance' in request.resolver_match.url_name %} is-active{% endif %}" href="{% url 'platform_admin:maintenance' %}">Расписание</a>
+  </div>
+</aside>

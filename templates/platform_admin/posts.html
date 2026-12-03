@@ -1,0 +1,38 @@
+{% extends "platform_admin/base_admin.html" %}
+{% block title %}Посты — управление{% endblock %}
+{% block admin_content %}
+<div class="page-title"><h1>Посты</h1></div>
+<form method="get" class="actions" style="margin:1rem 0">
+  <input type="search" name="q" value="{{ q }}" placeholder="Поиск по тексту" style="max-width:320px">
+  <button class="btn" type="submit">Найти</button>
+</form>
+<section class="panel">
+  <table class="table">
+    <thead>
+      <tr><th>ID</th><th>Заголовок</th><th>Автор</th><th>Сообщество</th><th>Скрыт</th><th class="table-actions"></th></tr>
+    </thead>
+    <tbody>
+      {% for p in posts %}
+      <tr>
+        <td>{{ p.id }}</td>
+        <td>{{ p.title|default:"Без заголовка"|truncatechars:40 }}</td>
+        <td>@{{ p.author.username }}</td>
+        <td>{{ p.community.name|default:"—" }}</td>
+        <td>{% if p.is_hidden %}да{% else %}нет{% endif %}</td>
+        <td class="table-actions">
+          <a class="btn btn-ghost" href="{% url 'platform_admin:post_edit' p.id %}">Изменить</a>
+          <form method="post" action="{% url 'platform_admin:post_hide' p.id %}">{% csrf_token %}
+            <button class="btn btn-ghost" type="submit">{% if p.is_hidden %}Показать{% else %}Скрыть{% endif %}</button>
+          </form>
+          <form method="post" action="{% url 'platform_admin:post_delete' p.id %}" data-confirm="Удалить пост?">{% csrf_token %}
+            <button class="btn btn-danger" type="submit">Удалить</button>
+          </form>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="muted">Постов нет.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

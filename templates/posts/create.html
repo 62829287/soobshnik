@@ -1,0 +1,48 @@
+{% extends "base_app.html" %}
+{% block title %}Новый пост — Сообщник+{% endblock %}
+{% block workspace_class %}workspace single{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block content %}
+<div class="page-title">
+  <h1>Новый пост</h1>
+</div>
+<section class="composer">
+  <form method="post" enctype="multipart/form-data" data-composer>
+    {% csrf_token %}
+    <div class="composer-top">
+      {% include "includes/avatar.html" with person=user %}
+      <div style="flex:1;display:grid;gap:.75rem">
+        {{ form.non_field_errors }}
+        <p>
+          <label for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+          {{ form.title }}
+        </p>
+        <p>
+          <label for="{{ form.body.id_for_label }}">{{ form.body.label }}</label>
+          {{ form.body }}
+        </p>
+        <p>
+          <label for="{{ form.community.id_for_label }}">{{ form.community.label }}</label>
+          {{ form.community }}
+        </p>
+        <div class="composer-layout">
+          <span class="muted">Фото:</span>
+          {% for radio in form.media_layout %}
+            <label class="layout-option">{{ radio.tag }} {{ radio.choice_label }}</label>
+          {% endfor %}
+        </div>
+        <p>
+          <label for="{{ form.files.id_for_label }}">{{ form.files.label }}</label>
+          {{ form.files }}
+          {{ form.files.errors }}
+        </p>
+        <div class="file-preview" data-file-preview hidden></div>
+      </div>
+    </div>
+    <div class="composer-actions">
+      <a class="btn btn-ghost" href="{% url 'posts:feed' %}">Отмена</a>
+      <button class="btn" type="submit">Опубликовать</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

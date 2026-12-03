@@ -1,0 +1,15 @@
+{% extends "platform_admin/base_admin.html" %}
+{% block title %}Роль {{ role.name }}{% endblock %}
+{% block admin_content %}
+<div class="page-title"><h1>{{ role.name }} <span class="muted">({{ role.code }})</span></h1></div>
+<section class="panel" style="margin-top:1rem">
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div class="actions">
+      <a class="btn btn-ghost" href="{% url 'platform_admin:roles' %}">Назад</a>
+      <button class="btn" type="submit">Сохранить</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

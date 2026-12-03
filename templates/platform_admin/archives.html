@@ -1,0 +1,87 @@
+{% extends "platform_admin/base_admin.html" %}
+{% block title %}Архивы данных{% endblock %}
+{% block admin_content %}
+<div class="page-title"><h1>Архивирование старых данных</h1></div>
+
+<section class="panel">
+  <p class="muted">
+    Посты старше {{ maintenance.archive_older_than_days }} дн. уходят в архивные таблицы.
+    Автоархивация: {% if maintenance.auto_archive_enabled %}вкл.{% else %}выкл.{% endif %}
+  </p>
+  <form method="post" action="{% url 'platform_admin:archive_run' %}" class="actions" style="flex-wrap:wrap">
+    {% csrf_token %}
+    <input type="number" name="days" min="1" placeholder="Дней ({{ maintenance.archive_older_than_days }})" style="max-width:160px">
+    <input type="text" name="note" placeholder="Заметка" style="max-width:240px">
+    <button class="btn" type="submit">Архивировать сейчас</button>
+    <a class="btn btn-ghost" href="{% url 'platform_admin:maintenance' %}">Настройки расписания</a>
+  </form>
+</section>
+
+<section class="panel">
+  <h2>Пакеты архива</h2>
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Файл</th>
+        <th>Постов</th>
+        <th>Комментариев</th>
+        <th>Порог</th>
+        <th>Кто</th>
+        <th>Когда</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in archives %}
+      <tr>
+        <td>
+          {{ a.file_name|default:"—" }}
+          {% if a.is_automatic %}<span class="muted">авто</span>{% endif %}
+          {% if a.note %}<div class="muted">{{ a.note }}</div>{% endif %}
+          {% if a.error_message %}<div class="muted">{{ a.error_message }}</div>{% endif %}
+        </td>
+        <td>{{ a.posts_count }}</td>
+        <td>{{ a.comments_count }}</td>
+        <td>{{ a.older_than_days }} дн.</td>
+        <td>{{ a.created_by.display_name|default:"система" }}</td>
+        <td>{{ a.created_at|date:"d.m.Y H:i" }}</td>
+        <td>
+          {% if a.status == "success" and a.file_path %}
+          <a class="btn btn-ghost" href="{% url 'platform_admin:archive_download' a.id %}">JSON</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="muted">Архивов пока нет.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>Посты в архивных таблицах</h2>
+  <table class="table">
+    <thead>
+      <tr><th>Заголовок</th><th>Автор</th><th>Создан</th><th>Перенесён</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for p in archived_posts %}
+      <tr>
+        <td>{{ p.title|default:"Без заголовка"|truncatechars:48 }}</td>
+        <td>@{{ p.author.username }}</td>
+        <td>{{ p.created_at|date:"d.m.Y" }}</td>
+        <td>{{ p.archived_at|date:"d.m.Y H:i" }}</td>
+        <td>
+          <form method="post" action="{% url 'platform_admin:post_unarchive' p.id %}">
+            {% csrf_token %}
+            <button class="btn btn-ghost" type="submit">Вернуть в основную</button>
+          </form>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="muted">Архивных постов нет.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

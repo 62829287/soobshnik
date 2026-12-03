@@ -1,0 +1,75 @@
+{% extends "base_app.html" %}
+{% block title %}Лента — Сообщник+{% endblock %}
+{% block content %}
+<div class="page-title">
+  <h1>Лента</h1>
+  <a class="btn" href="{% url 'posts:create' %}">
+    {% include "includes/icons.html" with name="compose" %}
+    Новый пост
+  </a>
+</div>
+
+<section class="composer">
+  <form method="post" action="{% url 'posts:create' %}" enctype="multipart/form-data" data-composer>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="feed">
+    <input type="hidden" name="post_type" value="text">
+    <div class="composer-top">
+      {% include "includes/avatar.html" with person=user %}
+      <div style="flex:1;display:grid;gap:.65rem">
+        <input type="text" name="title" placeholder="Заголовок" maxlength="200">
+        <textarea name="body" placeholder="Что нового?"></textarea>
+        <select name="community">
+          <option value="">Личный пост</option>
+          {% for community in communities %}
+            <option value="{{ community.id }}">{{ community.name }}</option>
+          {% endfor %}
+        </select>
+        <div class="composer-layout">
+          <span class="muted">Фото:</span>
+          <label class="layout-option">
+            <input type="radio" name="media_layout" value="collage" checked>
+            Коллаж
+          </label>
+          <label class="layout-option">
+            <input type="radio" name="media_layout" value="scroll">
+            Карусель
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="file-preview" data-file-preview hidden></div>
+    <div class="composer-actions">
+      <label class="btn btn-ghost" style="cursor:pointer;margin:0">
+        {% include "includes/icons.html" with name="attach" %}
+        Фото / файлы
+        <input type="file" name="files" accept="image/*,.pdf,.doc,.docx" multiple hidden data-file-input>
+      </label>
+      <button class="btn" type="submit">Опубликовать</button>
+    </div>
+  </form>
+</section>
+
+<div class="stack">
+  {% for post in posts %}
+    {% if post.id in liked_ids %}
+      {% include "includes/post_card.html" with post=post liked=True link_title=True truncate=True delete_next="feed" %}
+    {% else %}
+      {% include "includes/post_card.html" with post=post liked=False link_title=True truncate=True delete_next="feed" %}
+    {% endif %}
+  {% empty %}
+  <section class="post-card empty-state">
+    <strong>Пока пусто</strong>
+    <div class="actions" style="justify-content:center">
+      <a class="btn" href="{% url 'posts:create' %}">Написать пост</a>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+
+{% if has_more and next_before %}
+<section class="panel archive-load">
+  <a class="btn btn-ghost" href="?before={{ next_before|urlencode }}">Показать ещё</a>
+</section>
+{% endif %}
+{% endblock %}

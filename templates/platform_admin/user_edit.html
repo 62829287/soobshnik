@@ -1,0 +1,69 @@
+{% extends "platform_admin/base_admin.html" %}
+{% block title %}Пользователь {{ edited_user.username }}{% endblock %}
+{% block admin_content %}
+<div class="page-title"><h1>@{{ edited_user.username }}</h1></div>
+
+<section class="panel" style="margin-top:1rem">
+  <h2 style="margin-top:0">Аккаунт</h2>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div class="actions">
+      <a class="btn btn-ghost" href="{% url 'platform_admin:users' %}">Назад</a>
+      <button class="btn" type="submit">Сохранить</button>
+    </div>
+  </form>
+  {% if edited_user.id != user.id and not edited_user.is_superuser %}
+  <form method="post" action="{% url 'platform_admin:user_delete' edited_user.id %}" style="margin-top:1rem" data-confirm="Удалить пользователя навсегда?">
+    {% csrf_token %}
+    <button class="btn btn-danger" type="submit">Удалить пользователя</button>
+  </form>
+  {% endif %}
+  {% if edited_user.id == user.id and user.is_superuser %}
+  <p class="muted" style="margin-top:1rem">Роль, активность, почту, верификацию и права суперпользователя у себя изменить нельзя.</p>
+  {% endif %}
+</section>
+
+<section class="panel" style="margin-top:1rem">
+  <h2 style="margin-top:0">Паспортные данные</h2>
+  {% if personal %}
+  <div class="readonly-fields">
+    <label>
+      <span>ФИО</span>
+      <input type="text" value="{{ personal.full_name }}" readonly>
+    </label>
+    <label>
+      <span>Серия паспорта</span>
+      <input type="text" value="{{ personal.passport_series }}" readonly>
+    </label>
+    <label>
+      <span>Номер паспорта</span>
+      <input type="text" value="{{ personal.passport_number }}" readonly>
+    </label>
+    <label>
+      <span>Дата рождения</span>
+      <input type="text" value="{{ personal.birth_date }}" readonly>
+    </label>
+    <label>
+      <span>Кем выдан</span>
+      <input type="text" value="{{ personal.issued_by }}" readonly>
+    </label>
+    <label>
+      <span>Дата выдачи</span>
+      <input type="text" value="{{ personal.issue_date }}" readonly>
+    </label>
+    <label>
+      <span>Код подразделения</span>
+      <input type="text" value="{{ personal.department_code }}" readonly>
+    </label>
+    <label>
+      <span>Статус верификации</span>
+      <input type="text" value="{% if edited_user.is_identity_verified %}Верифицирован{% else %}Не верифицирован{% endif %}" readonly>
+    </label>
+  </div>
+  <p class="muted" style="margin:0.75rem 0 0;font-size:.85rem">Только просмотр. Изменить паспортные данные здесь нельзя.</p>
+  {% else %}
+  <p class="muted" style="margin:0">Паспортные данные не загружены.</p>
+  {% endif %}
+</section>
+{% endblock %}

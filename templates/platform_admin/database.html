@@ -1,0 +1,187 @@
+{% extends "platform_admin/base_admin.html" %}
+{% block title %}Характеристики БД{% endblock %}
+{% block admin_content %}
+<div class="page-title">
+  <h1>PostgreSQL — характеристики</h1>
+  <form method="get" class="actions" style="margin:0">
+    <input type="number" name="iterations" value="{{ iterations }}" min="50" max="2000" step="50" style="width:110px" title="Итерации бенчмарка">
+    <button class="btn" type="submit">Обновить + бенчмарк</button>
+    <a class="btn btn-ghost" href="{% url 'platform_admin:database' %}?benchmark=0">Только статистика</a>
+  </form>
+</div>
+
+{% if metrics.errors %}
+<ul class="messages">
+  {% for err in metrics.errors %}
+  <li class="error">{{ err }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <strong>{{ metrics.overview.size|default:"—" }}</strong>
+    <span>Размер БД</span>
+  </div>
+  <div class="stat-card">
+    <strong>{{ metrics.stat_database.cache_hit_ratio|default:"—" }}%</strong>
+    <span>Cache hit ratio</span>
+  </div>
+  <div class="stat-card">
+    <strong>{{ metrics.stat_database.numbackends|default:"—" }}</strong>
+    <span>Активных соединений</span>
+  </div>
+  <div class="stat-card">
+    <strong>{{ metrics.stat_database.xact_commit|default:"—" }}</strong>
+    <span>Commit-транзакций</span>
+  </div>
+</div>
+
+<section class="panel" style="margin-top:1rem">
+  <h2>Подключение</h2>
+  <table class="table">
+    <tr><th>Хост</th><td>{{ metrics.overview.host }}:{{ metrics.overview.port }}</td></tr>
+    <tr><th>БД</th><td>{{ metrics.overview.name }}</td></tr>
+    <tr><th>Пользователь</th><td>{{ metrics.overview.user }}</td></tr>
+    <tr><th>Движок</th><td>{{ metrics.overview.engine }}</td></tr>
+    <tr><th>Версия</th><td>{{ metrics.overview.version|default:"—" }}</td></tr>
+  </table>
+</section>
+
+{% if metrics.benchmark %}
+<section class="panel">
+  <h2>Скорость операций</h2>
+  <p class="muted">{{ metrics.benchmark.iterations }} итераций на временной таблице.</p>
+  <div class="stats-grid">
+    <div class="stat-card">
+      <strong>{{ metrics.benchmark.write.ops_per_sec }}</strong>
+      <span>Запись INSERT оп/с</span>
+      <span class="muted">avg {{ metrics.benchmark.write.avg_ms }} мс</span>
+    </div>
+    <div class="stat-card">
+      <strong>{{ metrics.benchmark.read.ops_per_sec }}</strong>
+      <span>Чтение SELECT PK оп/с</span>
+      <span class="muted">avg {{ metrics.benchmark.read.avg_ms }} мс</span>
+    </div>
+    <div class="stat-card">
+      <strong>{{ metrics.benchmark.select.ops_per_sec }}</strong>
+      <span>Выборка aggregate оп/с</span>
+      <span class="muted">avg {{ metrics.benchmark.select.avg_ms }} мс</span>
+    </div>
+    <div class="stat-card">
+      <strong>{{ metrics.benchmark.update.ops_per_sec }}</strong>
+      <span>UPDATE оп/с</span>
+      <span class="muted">avg {{ metrics.benchmark.update.avg_ms }} мс</span>
+    </div>
+  </div>
+  <table class="table" style="margin-top:1rem">
+    <thead>
+      <tr><th>Операция</th><th>Всего мс</th><th>Среднее мс</th><th>Оп/с</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>{{ metrics.benchmark.write.operation }}</td>
+        <td>{{ metrics.benchmark.write.total_ms }}</td>
+        <td>{{ metrics.benchmark.write.avg_ms }}</td>
+        <td>{{ metrics.benchmark.write.ops_per_sec }}</td>
+      </tr>
+      <tr>
+        <td>{{ metrics.benchmark.read.operation }}</td>
+        <td>{{ metrics.benchmark.read.total_ms }}</td>
+        <td>{{ metrics.benchmark.read.avg_ms }}</td>
+        <td>{{ metrics.benchmark.read.ops_per_sec }}</td>
+      </tr>
+      <tr>
+        <td>{{ metrics.benchmark.select.operation }}</td>
+        <td>{{ metrics.benchmark.select.total_ms }}</td>
+        <td>{{ metrics.benchmark.select.avg_ms }}</td>
+        <td>{{ metrics.benchmark.select.ops_per_sec }}</td>
+      </tr>
+      <tr>
+        <td>{{ metrics.benchmark.update.operation }}</td>
+        <td>{{ metrics.benchmark.update.total_ms }}</td>
+        <td>{{ metrics.benchmark.update.avg_ms }}</td>
+        <td>{{ metrics.benchmark.update.ops_per_sec }}</td>
+      </tr>
+      <tr>
+        <td>{{ metrics.benchmark.delete.operation }}</td>
+        <td>{{ metrics.benchmark.delete.total_ms }}</td>
+        <td>—</td>
+        <td>{{ metrics.benchmark.delete.rows }} строк</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<section class="panel">
+  <h2>Накопленная статистика PostgreSQL</h2>
+  <table class="table">
+    <tr><th>Блоков прочитано с диска</th><td>{{ metrics.stat_database.blks_read }}</td></tr>
+    <tr><th>Блоков из кэша</th><td>{{ metrics.stat_database.blks_hit }}</td></tr>
+    <tr><th>Кортежей возвращено</th><td>{{ metrics.stat_database.tup_returned }}</td></tr>
+    <tr><th>Кортежей выбрано</th><td>{{ metrics.stat_database.tup_fetched }}</td></tr>
+    <tr><th>INSERT</th><td>{{ metrics.stat_database.tup_inserted }}</td></tr>
+    <tr><th>UPDATE</th><td>{{ metrics.stat_database.tup_updated }}</td></tr>
+    <tr><th>DELETE</th><td>{{ metrics.stat_database.tup_deleted }}</td></tr>
+    <tr><th>Rollback</th><td>{{ metrics.stat_database.xact_rollback }}</td></tr>
+    <tr><th>Deadlocks</th><td>{{ metrics.stat_database.deadlocks }}</td></tr>
+    <tr><th>Temp files / bytes</th><td>{{ metrics.stat_database.temp_files }} / {{ metrics.stat_database.temp_bytes_pretty }}</td></tr>
+    <tr><th>Stats reset</th><td>{{ metrics.stat_database.stats_reset }}</td></tr>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>Таблицы приложения</h2>
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Таблица</th>
+        <th>Размер</th>
+        <th>Live</th>
+        <th>Seq scan</th>
+        <th>Idx scan</th>
+        <th>Index %</th>
+        <th>Ins/Upd/Del</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in metrics.tables %}
+      <tr>
+        <td>{{ t.table_name }}</td>
+        <td>{{ t.total_size }}</td>
+        <td>{{ t.n_live_tup }}</td>
+        <td>{{ t.seq_scan }}</td>
+        <td>{{ t.idx_scan }}</td>
+        <td>{{ t.index_usage_pct }}%</td>
+        <td>{{ t.n_tup_ins }} / {{ t.n_tup_upd }} / {{ t.n_tup_del }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" class="muted">Нет данных pg_stat_user_tables</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>Активные запросы</h2>
+  <table class="table">
+    <thead>
+      <tr><th>PID</th><th>User</th><th>State</th><th>Сек</th><th>Query</th></tr>
+    </thead>
+    <tbody>
+      {% for a in metrics.activity %}
+      <tr>
+        <td>{{ a.pid }}</td>
+        <td>{{ a.usename }}</td>
+        <td>{{ a.state }}</td>
+        <td>{{ a.query_seconds|floatformat:2 }}</td>
+        <td><code>{{ a.query }}</code></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="muted">Нет активных сессий</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

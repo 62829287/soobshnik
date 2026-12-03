@@ -1,0 +1,8 @@
+<span class="avatar-wrap{% if size %} avatar-wrap-{{ size }}{% endif %}" {% if person.is_online %}title="В сети"{% else %}title="Не в сети"{% endif %}>
+  {% if person.avatar_url %}
+    <img class="avatar{% if size %} avatar-{{ size }}{% endif %}" src="{{ person.avatar_url }}" alt="{{ person.display_name }}">
+  {% else %}
+    <span class="avatar-fallback{% if size %} avatar-{{ size }}{% endif %}" aria-hidden="true">{{ person.display_name|default:person.username|slice:":1"|upper }}</span>
+  {% endif %}
+  <span class="presence-dot {% if person.is_online %}is-online{% else %}is-offline{% endif %}" aria-hidden="true"></span>
+</span>

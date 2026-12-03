@@ -1,0 +1,51 @@
+{% extends "platform_admin/base_admin.html" %}
+{% block title %}Аудит действий{% endblock %}
+{% block admin_content %}
+<div class="page-title"><h1>Аудит</h1></div>
+
+<section class="panel">
+  <form method="get" class="actions" style="flex-wrap:wrap">
+    <input type="search" name="q" value="{{ q }}" placeholder="Поиск по пользователю, действию, пути" style="max-width:320px">
+    <select name="action" style="max-width:220px">
+      <option value="">Все действия</option>
+      {% for value, label in action_choices %}
+        <option value="{{ value }}"{% if action == value %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn" type="submit">Фильтр</button>
+  </form>
+</section>
+
+<section class="panel">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Когда</th>
+        <th>Кто</th>
+        <th>Действие</th>
+        <th>Что</th>
+        <th>IP / путь</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for log in logs %}
+      <tr>
+        <td>{{ log.created_at|date:"d.m.Y H:i:s" }}</td>
+        <td>{{ log.actor_username|default:"система" }}</td>
+        <td>{{ log.get_action_display }}</td>
+        <td>
+          {{ log.message }}
+          {% if log.object_id %}<div class="muted">#{{ log.object_id }} {{ log.object_repr }}</div>{% endif %}
+        </td>
+        <td>
+          <div>{{ log.ip_address|default:"—" }}</div>
+          <div class="muted">{{ log.method }} {{ log.path }}</div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="5" class="muted">Записей пока нет.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

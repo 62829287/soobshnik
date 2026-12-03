@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Сообщник+{% endblock %}
+{% block body_class %}landing-page{% endblock %}
+{% block body %}
+<header class="site-header">
+  <a class="brand" href="{% url 'home' %}">Сообщник+</a>
+  <nav class="nav">
+    {% include "includes/theme_toggle.html" %}
+    <a href="{% url 'accounts:login' %}">Войти</a>
+    <a class="btn btn-accent" href="{% url 'accounts:register' %}">Регистрация</a>
+  </nav>
+</header>
+
+<section class="landing-hero">
+  <div class="landing-hero-grid">
+    <div class="landing-copy">
+      <h1 class="brand-mark">Сообщник+</h1>
+      <p>Лента и сообщества для учёбы и общения.</p>
+      <div class="landing-actions">
+        <a class="btn btn-accent" href="{% url 'accounts:register' %}">Создать аккаунт</a>
+        <a class="btn btn-ghost landing-ghost" href="{% url 'accounts:login' %}">Войти</a>
+      </div>
+    </div>
+
+    <div class="landing-stage" aria-hidden="true">
+      <article class="landing-post is-a">
+        <div class="landing-post-meta">
+          <span class="landing-avatar">М</span>
+          <div>
+            <strong>МПТ / Новости</strong>
+            <small>сегодня</small>
+          </div>
+        </div>
+        <p>Фото с практики.</p>
+        <div class="landing-media landing-media--collage">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="landing-reacts"><span>♥ 24</span><span>💬 8</span></div>
+      </article>
+      <article class="landing-post is-b">
+        <div class="landing-post-meta">
+          <span class="landing-avatar alt">А</span>
+          <div>
+            <strong>Анна</strong>
+            <small>2 часа назад</small>
+          </div>
+        </div>
+        <p>Что-то тут не так..</p>
+        <div class="landing-media landing-media--single"></div>
+        <div class="landing-reacts"><span>♥ 11</span><span>💬 3</span></div>
+      </article>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Вход — Сообщник+{% endblock %}
+{% block content %}
+<section class="panel auth-card">
+  <h2 style="font-family:var(--font-display);letter-spacing:-.03em;margin-top:0">Вход</h2>
+  <form method="post" data-submit-lock>
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="btn" type="submit" style="width:100%">Войти</button>
+  </form>
+  <p class="muted" style="margin-top:1rem">Нет аккаунта? <a href="{% url 'accounts:register' %}">Регистрация</a></p>
+</section>
+{% endblock %}

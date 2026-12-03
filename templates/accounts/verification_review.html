@@ -1,0 +1,46 @@
+{% extends "base_app.html" %}
+{% block title %}Проверка заявки #{{ item.id }}{% endblock %}
+{% block body_class %}app-mode{% if user_can_manage_platform %} admin-mode{% endif %}{% endblock %}
+{% block workspace_class %}workspace single{% if user_can_manage_platform %} admin-workspace{% endif %}{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block content %}
+{% if user_can_manage_platform %}
+<div class="admin-shell">
+  {% include "platform_admin/_nav.html" %}
+  <div class="admin-main">
+{% endif %}
+
+<section class="panel">
+  <div class="page-title">
+    <h1>Заявка #{{ item.id }}</h1>
+    <a class="btn btn-ghost" href="{% url 'accounts:verification_queue' %}">К очереди</a>
+  </div>
+  <p class="muted">Пользователь: {{ item.user.email }} / {{ item.user.username }}</p>
+  <div class="panel" style="box-shadow:none;background:var(--surface-2)">
+    <h3>Персональные данные</h3>
+    {% if personal %}
+    <p><strong>ФИО:</strong> {{ personal.full_name }}</p>
+    <p><strong>Паспорт:</strong> {{ personal.passport_series }} {{ personal.passport_number }}</p>
+    <p><strong>Дата рождения:</strong> {{ personal.birth_date }}</p>
+    <p><strong>Выдан:</strong> {{ personal.issued_by }}</p>
+    <p><strong>Дата выдачи:</strong> {{ personal.issue_date }}</p>
+    <p><strong>Код подразделения:</strong> {{ personal.department_code }}</p>
+    {% else %}
+    <p class="muted">Данные удалены (заявка отклонена) или отсутствуют.</p>
+    {% endif %}
+  </div>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div class="actions">
+      <button class="btn" type="submit" onclick="this.form.approve.checked=true">Одобрить</button>
+      <button class="btn btn-danger" type="submit" onclick="this.form.approve.checked=false">Отклонить</button>
+    </div>
+  </form>
+</section>
+
+{% if user_can_manage_platform %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

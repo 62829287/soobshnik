@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Подтверждение почты{% endblock %}
+{% block content %}
+<section class="panel auth-card">
+  <h2 style="font-family:var(--font-display);margin-top:0">Подтверждение почты</h2>
+  {% if fallback_code %}
+  <p class="muted">Письмо не ушло. Введите код:</p>
+  <p style="font-size:1.75rem;font-weight:700;letter-spacing:.35em;margin:.5rem 0 1.25rem;text-align:center">{{ fallback_code }}</p>
+  {% else %}
+  <p class="muted">Код отправлен на {{ user.email }}. Проверьте входящие и «Спам».</p>
+  {% endif %}
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="btn" type="submit" style="width:100%">Подтвердить</button>
+  </form>
+  <form method="post" action="{% url 'accounts:resend_email_code' %}" style="margin-top:.75rem">
+    {% csrf_token %}
+    <button class="btn btn-ghost" type="submit" style="width:100%">Отправить код ещё раз</button>
+  </form>
+</section>
+{% endblock %}

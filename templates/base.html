@@ -1,0 +1,67 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Сообщник+{% endblock %}</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{% static 'img/favicon.svg' %}">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("soobshchnik-theme");
+        document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light");
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/site.css' %}">
+  {% if user.is_authenticated %}
+  <meta name="presence-url" content="{% url 'accounts:presence' %}">
+  <meta name="jwt-refresh-url" content="{% url 'api-token-refresh' %}">
+  {% endif %}
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}simple-mode{% endblock %}">
+  {% block body %}
+  <header class="site-header">
+    <a class="brand" href="{% url 'home' %}">Сообщник+</a>
+    <nav class="nav">
+      {% include "includes/theme_toggle.html" %}
+      {% if user.is_authenticated %}
+        {% if user_can_use_app %}
+          <a href="{% url 'posts:feed' %}">Лента</a>
+        {% elif not user.is_email_confirmed %}
+          <a class="btn" href="{% url 'accounts:confirm_email' %}">Подтвердить почту</a>
+        {% else %}
+          <a class="btn" href="{% url 'accounts:verification' %}">Верификация</a>
+        {% endif %}
+        <a href="{% url 'accounts:profile' %}">Профиль</a>
+        <form method="post" action="{% url 'accounts:logout' %}" style="display:inline">{% csrf_token %}
+          <button class="btn btn-ghost" type="submit">Выйти</button>
+        </form>
+      {% else %}
+        <a href="{% url 'accounts:login' %}">Войти</a>
+        <a class="btn" href="{% url 'accounts:register' %}">Регистрация</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main class="{% block main_class %}container{% endblock %}">
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}
+          <li class="{{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  {% endblock %}
+  <script src="{% static 'js/site.js' %}" defer></script>
+</body>
+</html>

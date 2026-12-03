@@ -1,0 +1,40 @@
+{% extends "base_app.html" %}
+{% block title %}Очередь верификаций{% endblock %}
+{% block body_class %}app-mode{% if user_can_manage_platform %} admin-mode{% endif %}{% endblock %}
+{% block workspace_class %}workspace single{% if user_can_manage_platform %} admin-workspace{% endif %}{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block content %}
+{% if user_can_manage_platform %}
+<div class="admin-shell">
+  {% include "platform_admin/_nav.html" %}
+  <div class="admin-main">
+{% endif %}
+
+<div class="page-title"><h1>Заявки на верификацию</h1></div>
+<section class="panel">
+  {% if pending %}
+  <table class="table">
+    <thead>
+      <tr><th>ID</th><th>Пользователь</th><th>Дата</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for item in pending %}
+      <tr>
+        <td>#{{ item.id }}</td>
+        <td>{{ item.user.email }} ({{ item.user.username }})</td>
+        <td>{{ item.created_at }}</td>
+        <td><a class="btn btn-ghost" href="{% url 'accounts:verification_review' item.id %}">Проверить</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Очередь пуста.</p>
+  {% endif %}
+</section>
+
+{% if user_can_manage_platform %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

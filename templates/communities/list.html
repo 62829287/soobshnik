@@ -1,0 +1,116 @@
+{% extends "base_app.html" %}
+{% block title %}Сообщества — Сообщник+{% endblock %}
+{% block content %}
+<div class="page-title">
+  <h1>Сообщества</h1>
+  <a class="btn" href="{% url 'communities:create' %}">Создать</a>
+</div>
+
+<section class="panel">
+  <form method="get" class="discover-search">
+    <input type="search" name="q" value="{{ q }}" placeholder="Поиск">
+    <button class="btn" type="submit">Найти</button>
+  </form>
+  {% if all_tags %}
+  <div class="tag-cloud">
+    <a class="tag-chip{% if not tag %} is-active{% endif %}" href="{% url 'communities:list' %}{% if q %}?q={{ q|urlencode }}{% endif %}">Все</a>
+    {% for t in all_tags %}
+      <a class="tag-chip{% if tag == t %} is-active{% endif %}" href="?tag={{ t|urlencode }}{% if q %}&q={{ q|urlencode }}{% endif %}">#{{ t }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+{% if not q and not tag %}
+<div class="page-title" style="margin-top:0.5rem"><h2>Мои сообщества</h2></div>
+<div class="stack">
+  {% for community in my_communities %}
+  <article class="community-row" data-reveal>
+    {% if community.cover %}
+      <img class="community-cover" src="{{ community.cover.url }}" alt="">
+    {% else %}
+      <div class="community-cover" aria-hidden="true"></div>
+    {% endif %}
+    <div>
+      <h3 style="margin:0 0 .25rem;font-family:var(--font-display)">
+        <a href="{% url 'communities:detail' community.slug %}" style="color:var(--ink)">{{ community.name }}</a>
+      </h3>
+      <p class="muted" style="margin:0">{{ community.description|default:"Без описания"|truncatechars:110 }}</p>
+      {% if community.tag_list %}
+      <div class="tag-cloud" style="margin-top:.4rem">
+        {% for t in community.tag_list %}<span class="tag-chip">#{{ t }}</span>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <a class="btn btn-ghost" href="{% url 'communities:detail' community.slug %}">Открыть</a>
+  </article>
+  {% empty %}
+  <section class="post-card empty-state">
+    <strong>Пока нигде не состоите</strong>
+  </section>
+  {% endfor %}
+</div>
+
+{% if recommendations %}
+<div class="page-title" style="margin-top:0.5rem"><h2>Рекомендации</h2></div>
+<div class="stack">
+  {% for community in recommendations %}
+  <article class="community-row" data-reveal>
+    {% if community.cover %}
+      <img class="community-cover" src="{{ community.cover.url }}" alt="">
+    {% else %}
+      <div class="community-cover" aria-hidden="true"></div>
+    {% endif %}
+    <div>
+      <h3 style="margin:0 0 .25rem;font-family:var(--font-display)">
+        <a href="{% url 'communities:detail' community.slug %}" style="color:var(--ink)">{{ community.name }}</a>
+      </h3>
+      <p class="muted" style="margin:0">{{ community.description|default:"Без описания"|truncatechars:110 }}</p>
+      {% if community.tag_list %}
+      <div class="tag-cloud" style="margin-top:.4rem">
+        {% for t in community.tag_list %}<span class="tag-chip">#{{ t }}</span>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <a class="btn btn-ghost" href="{% url 'communities:detail' community.slug %}">Открыть</a>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+{% endif %}
+
+<div class="page-title" style="margin-top:0.5rem">
+  <h2>{% if q or tag %}Результаты{% else %}Все сообщества{% endif %}</h2>
+</div>
+<div class="stack">
+  {% for community in search_results %}
+  <article class="community-row" data-reveal>
+    {% if community.cover %}
+      <img class="community-cover" src="{{ community.cover.url }}" alt="">
+    {% else %}
+      <div class="community-cover" aria-hidden="true"></div>
+    {% endif %}
+    <div>
+      <h3 style="margin:0 0 .25rem;font-family:var(--font-display)">
+        <a href="{% url 'communities:detail' community.slug %}" style="color:var(--ink)">{{ community.name }}</a>
+      </h3>
+      <p class="muted" style="margin:0">{{ community.description|default:"Без описания"|truncatechars:110 }}</p>
+      <div class="post-meta" style="margin-top:.4rem">
+        <span>{{ community.owner.display_name }}</span>
+        <span>{% if community.is_public %}Публичное{% else %}Закрытое{% endif %}</span>
+      </div>
+      {% if community.tag_list %}
+      <div class="tag-cloud" style="margin-top:.4rem">
+        {% for t in community.tag_list %}<span class="tag-chip">#{{ t }}</span>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <a class="btn" href="{% url 'communities:detail' community.slug %}">Смотреть</a>
+  </article>
+  {% empty %}
+  <section class="post-card empty-state">
+    <strong>Ничего не найдено</strong>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

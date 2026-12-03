@@ -1,0 +1,9 @@
+<button type="button" class="theme-toggle" data-theme-toggle aria-label="Переключить тему" title="Тёмная тема">
+  <span class="icon-sun" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>
+  </span>
+  <span class="icon-moon" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A7.5 7.5 0 1 1 9.5 4 6 6 0 0 0 20 14.5Z"/></svg>
+  </span>
+  {% if with_label %}<span class="theme-label">Тема</span>{% endif %}
+</button>

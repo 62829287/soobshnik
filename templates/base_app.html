@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block body_class %}app-mode{% endblock %}
+{% block body %}
+<div class="app-shell">
+  <aside class="rail">
+    <a class="brand" href="{% url 'posts:feed' %}">Сообщник<span>+</span></a>
+    <nav class="rail-nav">
+      <a class="rail-link{% if request.resolver_match.app_name == 'posts' and request.resolver_match.url_name == 'feed' %} is-active{% endif %}" href="{% url 'posts:feed' %}">
+        {% include "includes/icons.html" with name="feed" %}<span>Лента</span>
+      </a>
+      <a class="rail-link{% if request.resolver_match.app_name == 'posts' and request.resolver_match.url_name == 'create' %} is-active{% endif %}" href="{% url 'posts:create' %}">
+        {% include "includes/icons.html" with name="compose" %}<span>Создать</span>
+      </a>
+      <a class="rail-link{% if request.resolver_match.app_name == 'communities' %} is-active{% endif %}" href="{% url 'communities:list' %}">
+        {% include "includes/icons.html" with name="communities" %}<span>Сообщества</span>
+      </a>
+      <a class="rail-link{% if request.resolver_match.app_name == 'accounts' and request.resolver_match.url_name == 'profile' or request.resolver_match.url_name == 'user_profile' or request.resolver_match.url_name == 'profile_edit' %} is-active{% endif %}" href="{% url 'accounts:profile' %}">
+        {% include "includes/icons.html" with name="profile" %}<span>Профиль</span>
+      </a>
+      {% if user_can_moderate_content and not user_can_manage_platform %}
+      <a class="rail-link{% if request.resolver_match.url_name == 'reports_queue' or request.resolver_match.url_name == 'report_detail' %} is-active{% endif %}" href="{% url 'posts:reports_queue' %}">
+        {% include "includes/icons.html" with name="flag" %}<span>Жалобы</span>
+        {% if pending_reports_count %}<span class="nav-dot" aria-label="Есть жалобы"></span>{% endif %}
+      </a>
+      {% endif %}
+      {% if user_can_review_verification and not user_can_manage_platform %}
+      <a class="rail-link{% if 'verification' in request.resolver_match.url_name %} is-active{% endif %}" href="{% url 'accounts:verification_queue' %}">
+        {% include "includes/icons.html" with name="shield" %}<span>Верификации</span>
+        {% if pending_verifications_count %}<span class="nav-dot" aria-label="Есть заявки"></span>{% endif %}
+      </a>
+      {% endif %}
+      {% if user_can_manage_platform %}
+      <a class="rail-link{% if request.resolver_match.app_name == 'platform_admin' or 'verification' in request.resolver_match.url_name or request.resolver_match.url_name == 'reports_queue' or request.resolver_match.url_name == 'report_detail' %} is-active{% endif %}" href="{% url 'platform_admin:dashboard' %}">
+        {% include "includes/icons.html" with name="admin" %}<span>Управление</span>
+        {% if pending_verifications_count or pending_reports_count %}<span class="nav-dot" aria-label="Есть заявки"></span>{% endif %}
+      </a>
+      {% elif user_can_manage_backups %}
+      <a class="rail-link{% if request.resolver_match.app_name == 'platform_admin' %} is-active{% endif %}" href="{% url 'platform_admin:backups' %}">
+        {% include "includes/icons.html" with name="backup" %}<span>Бэкапы</span>
+      </a>
+      {% endif %}
+    </nav>
+    <div class="rail-footer">
+      {% include "includes/theme_toggle.html" with with_label=True %}
+      <div class="post-head">
+        {% include "includes/avatar.html" with person=user size="sm" %}
+        <div class="post-head-text">
+          <div class="post-author" style="color:#fff">{{ user.display_name }}</div>
+          <div style="color:#9bb4c2;font-size:.9rem">@{{ user.username }}</div>
+        </div>
+      </div>
+      <form method="post" action="{% url 'accounts:logout' %}">
+        {% csrf_token %}
+        <button class="btn btn-ghost" type="submit" style="width:100%;color:#fff;border-color:rgba(255,255,255,.2)">Выйти</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="{% block workspace_class %}workspace{% endblock %}">
+    <div class="feed-column">
+      {% if messages %}
+        <ul class="messages">
+          {% for message in messages %}
+            <li class="{{ message.tags }}">{{ message }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </div>
+    {% block sidebar %}
+    <aside class="side-column">
+      <section class="side-card">
+        <h3>Профиль</h3>
+        <div class="post-head">
+          {% include "includes/avatar.html" with person=user %}
+          <div class="post-head-text">
+            <a class="post-author" href="{% url 'accounts:profile' %}">{{ user.display_name }}</a>
+            <div class="muted">@{{ user.username }}</div>
+          </div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-ghost" href="{% url 'accounts:profile_edit' %}">Изменить</a>
+        </div>
+      </section>
+      {% if sidebar_communities %}
+      <section class="side-card">
+        <h3>Сообщества</h3>
+        <div class="stack" style="gap:.65rem">
+          {% for community in sidebar_communities %}
+            <a href="{% url 'communities:detail' community.slug %}"><strong>{{ community.name }}</strong></a>
+          {% empty %}
+            <p class="muted">Пока нет.</p>
+          {% endfor %}
+        </div>
+        <div class="actions">
+          <a class="btn btn-ghost" href="{% url 'communities:create' %}">Создать</a>
+        </div>
+      </section>
+      {% endif %}
+    </aside>
+    {% endblock %}
+  </div>
+</div>
+{% endblock %}

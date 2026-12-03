@@ -1,0 +1,5 @@
+{% if community.cover %}
+  <img class="avatar{% if size %} avatar-{{ size }}{% endif %} community-avatar" src="{{ community.cover.url }}" alt="{{ community.name }}">
+{% else %}
+  <span class="avatar-fallback{% if size %} avatar-{{ size }}{% endif %} community-avatar" aria-hidden="true">{{ community.name|slice:":1"|upper }}</span>
+{% endif %}

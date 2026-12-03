@@ -1,0 +1,30 @@
+{% extends "platform_admin/base_admin.html" %}
+{% block title %}Роли — управление{% endblock %}
+{% block admin_content %}
+<div class="page-title"><h1>Роли</h1></div>
+<section class="panel" style="margin-top:1rem">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Код</th><th>Название</th><th>Пользователей</th><th>Права</th><th class="table-actions"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for role in roles %}
+      <tr>
+        <td><code>{{ role.code }}</code></td>
+        <td>{{ role.name }}</td>
+        <td>{{ role.users_count }}</td>
+        <td class="muted" style="font-size:.9rem">
+          {% if role.can_moderate_content %}модерация {% endif %}
+          {% if role.can_review_verification %}верификация {% endif %}
+          {% if role.can_manage_backups %}бэкапы {% endif %}
+          {% if role.can_manage_roles %}платформа{% endif %}
+        </td>
+        <td class="table-actions"><a class="btn btn-ghost" href="{% url 'platform_admin:role_edit' role.id %}">Изменить</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% with attachments=post.attachments.all %}
+{% if attachments %}
+  {% with layout=post.media_layout|default:"collage" %}
+  {% if layout == "scroll" %}
+  <div class="post-media post-media--scroll" data-media-layout="scroll" data-media-carousel>
+    <div class="media-carousel">
+      <div class="media-carousel-viewport">
+        {% for file in attachments %}
+          {% if file.attachment_type == "image" %}
+          <figure class="post-media-item media-carousel-slide{% if forloop.first %} is-active{% endif %}" data-carousel-slide>
+            <button type="button" class="media-open" data-lightbox-open data-lightbox-src="{{ file.file.url }}" data-lightbox-alt="{{ file.original_name }}" aria-label="Открыть фото">
+              <img src="{{ file.file.url }}" alt="{{ file.original_name }}" loading="lazy">
+            </button>
+          </figure>
+          {% else %}
+          <div class="media-carousel-slide{% if forloop.first %} is-active{% endif %}" data-carousel-slide>
+            <a class="attachment-chip" href="{{ file.file.url }}">
+              {% include "includes/icons.html" with name="attach" %}
+              {{ file.original_name|default:file.file.name }}
+            </a>
+          </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% if attachments|length > 1 %}
+      <button type="button" class="media-nav media-nav--prev" data-carousel-prev aria-label="Предыдущее фото">‹</button>
+      <button type="button" class="media-nav media-nav--next" data-carousel-next aria-label="Следующее фото">›</button>
+      <div class="media-carousel-meta">
+        <span data-carousel-counter>1 / {{ attachments|length }}</span>
+      </div>
+      <div class="media-carousel-dots" data-carousel-dots>
+        {% for file in attachments %}
+          <button type="button" class="media-dot{% if forloop.first %} is-active{% endif %}" data-carousel-dot="{{ forloop.counter0 }}" aria-label="Фото {{ forloop.counter }}"></button>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div class="post-media post-media--collage" data-media-layout="collage">
+    {% for file in attachments %}
+      {% if file.attachment_type == "image" %}
+        <figure class="post-media-item">
+          <button type="button" class="media-open" data-lightbox-open data-lightbox-src="{{ file.file.url }}" data-lightbox-alt="{{ file.original_name }}" aria-label="Открыть фото">
+            <img src="{{ file.file.url }}" alt="{{ file.original_name }}" loading="lazy">
+          </button>
+        </figure>
+      {% else %}
+        <a class="attachment-chip" href="{{ file.file.url }}">
+          {% include "includes/icons.html" with name="attach" %}
+          {{ file.original_name|default:file.file.name }}
+        </a>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+{% endif %}
+{% endwith %}

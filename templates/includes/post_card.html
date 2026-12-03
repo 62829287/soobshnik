@@ -1,0 +1,111 @@
+<article class="post-card" data-reveal>
+  {% if post.community %}
+  <div class="post-head">
+    <a href="{% url 'communities:detail' post.community.slug %}">
+      {% include "includes/community_avatar.html" with community=post.community %}
+    </a>
+    <div class="post-head-text">
+      <a class="post-author" href="{% url 'communities:detail' post.community.slug %}">{{ post.community.name }}</a>
+      <div class="post-meta">
+        <span>{{ post.created_at|date:"d E, H:i" }}</span>
+        <span>{{ post.get_post_type_display }}</span>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="post-head">
+    <a href="{% url 'accounts:user_profile' post.author.username %}">
+      {% include "includes/avatar.html" with person=post.author %}
+    </a>
+    <div class="post-head-text">
+      <a class="post-author" href="{% url 'accounts:user_profile' post.author.username %}">{{ post.author.display_name }}</a>
+      <div class="post-meta">
+        <span>{{ post.created_at|date:"d E, H:i" }}</span>
+        <span>{{ post.get_post_type_display }}</span>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if link_title %}
+  <h2 class="post-title"><a href="{% url 'posts:detail' post.id %}">{{ post.title|default:"Без заголовка" }}</a></h2>
+  {% else %}
+  <h1 class="post-title">{{ post.title|default:"Без заголовка" }}</h1>
+  {% endif %}
+
+  {% if truncate %}
+  <p class="post-body">{{ post.body|truncatechars:320 }}</p>
+  {% else %}
+  <p class="post-body">{{ post.body }}</p>
+  {% endif %}
+
+  {% include "includes/post_media.html" with post=post link_title=link_title %}
+
+  {% if post.community %}
+  <div class="post-author-row">
+    <span class="muted">Автор</span>
+    <a class="post-author-link" href="{% url 'accounts:user_profile' post.author.username %}">
+      {% include "includes/avatar.html" with person=post.author size="sm" %}
+      <span>{{ post.author.display_name }}</span>
+      <span class="muted">@{{ post.author.username }}</span>
+    </a>
+  </div>
+  {% endif %}
+
+  <div class="post-actions">
+    <form class="like-form" method="post" action="{% url 'posts:like' post.id %}">
+      {% csrf_token %}
+      <button class="btn btn-like{% if liked %} is-liked{% endif %}" type="submit">
+        {% include "includes/icons.html" with name="heart" %}
+        <span class="like-count" data-like-count>{{ post.likes_count }}</span>
+      </button>
+    </form>
+    {% if link_title %}
+    <a class="btn btn-ghost" href="{% url 'posts:detail' post.id %}">
+      {% include "includes/icons.html" with name="comment" %}
+      {{ post.comments_count }}
+    </a>
+    {% else %}
+    <span class="btn btn-ghost" style="pointer-events:none">
+      {% include "includes/icons.html" with name="comment" %}
+      {{ post.comments_count }}
+    </span>
+    {% endif %}
+    {% if post.can_report %}
+    <form
+      method="post"
+      action="{% url 'posts:report' post.id %}"
+      class="post-report-form"
+      data-report-prompt
+    >
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ delete_next|default:'feed' }}">
+      <input type="hidden" name="reason" value="">
+      <button class="btn btn-ghost btn-report-post" type="submit" title="Пожаловаться">
+        {% include "includes/icons.html" with name="flag" %}
+        Пожаловаться
+      </button>
+    </form>
+    {% elif post.already_reported %}
+    <span class="btn btn-ghost" style="pointer-events:none;opacity:.7" title="Жалоба уже отправлена">
+      {% include "includes/icons.html" with name="flag" %}
+      Жалоба отправлена
+    </span>
+    {% endif %}
+    {% if post.can_delete %}
+    <form
+      method="post"
+      action="{% url 'posts:delete' post.id %}"
+      class="post-delete-form"
+      data-confirm="Удалить этот пост?"
+    >
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ delete_next|default:'feed' }}">
+      <button class="btn btn-ghost btn-delete-post" type="submit" title="Удалить пост">
+        {% include "includes/icons.html" with name="trash" %}
+        Удалить
+      </button>
+    </form>
+    {% endif %}
+  </div>
+</article>

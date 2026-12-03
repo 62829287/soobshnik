@@ -1,0 +1,34 @@
+{% extends "platform_admin/base_admin.html" %}
+{% block title %}Пользователи — управление{% endblock %}
+{% block admin_content %}
+<div class="page-title"><h1>Пользователи</h1></div>
+<form method="get" class="actions" style="margin:1rem 0">
+  <input type="search" name="q" value="{{ q }}" placeholder="Поиск по email / логину / нику" style="max-width:320px">
+  <button class="btn" type="submit">Найти</button>
+</form>
+<section class="panel">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>ID</th><th>Email</th><th>Логин</th><th>Роль</th><th>Почта</th><th>Вериф.</th><th>Активен</th><th class="table-actions"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>{{ u.email }}</td>
+        <td>@{{ u.username }}</td>
+        <td>{{ u.role.name|default:"—" }}</td>
+        <td>{% if u.is_email_confirmed %}да{% else %}нет{% endif %}</td>
+        <td>{% if u.is_identity_verified %}да{% else %}нет{% endif %}</td>
+        <td>{% if u.is_active %}да{% else %}нет{% endif %}</td>
+        <td class="table-actions"><a class="btn btn-ghost" href="{% url 'platform_admin:user_edit' u.id %}">Управлять</a></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="8" class="muted">Никого не найдено.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

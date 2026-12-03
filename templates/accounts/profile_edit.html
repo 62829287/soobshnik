@@ -1,0 +1,17 @@
+{% extends "base_app.html" %}
+{% block title %}Редактирование профиля{% endblock %}
+{% block workspace_class %}workspace single{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block content %}
+<div class="page-title"><h1>Профиль</h1></div>
+<section class="panel">
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <div class="actions">
+      <a class="btn btn-ghost" href="{% url 'accounts:profile' %}">Отмена</a>
+      <button class="btn" type="submit">Сохранить</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

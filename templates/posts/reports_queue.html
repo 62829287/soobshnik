@@ -1,0 +1,57 @@
+{% extends "base_app.html" %}
+{% block title %}Жалобы на посты{% endblock %}
+{% block body_class %}app-mode{% if user_can_manage_platform %} admin-mode{% endif %}{% endblock %}
+{% block workspace_class %}workspace single{% if user_can_manage_platform %} admin-workspace{% endif %}{% endblock %}
+{% block sidebar %}{% endblock %}
+{% block content %}
+{% if user_can_manage_platform %}
+<div class="admin-shell">
+  {% include "platform_admin/_nav.html" %}
+  <div class="admin-main">
+{% endif %}
+
+<div class="page-title"><h1>Жалобы на посты</h1></div>
+<section class="panel">
+  {% if pending %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Пост</th>
+        <th>Автор</th>
+        <th>Кто пожаловался</th>
+        <th>Дата</th>
+        <th class="table-actions"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in pending %}
+      <tr>
+        <td>#{{ item.id }}</td>
+        <td>
+          {% if item.target_post %}
+            {{ item.target_post.title|default:"Без заголовка"|truncatechars:40 }}
+          {% else %}
+            Пост #{{ item.post_id }} <span class="muted">(удалён)</span>
+          {% endif %}
+        </td>
+        <td>{% if item.target_post %}@{{ item.target_post.author.username }}{% else %}—{% endif %}</td>
+        <td>@{{ item.reporter.username }}</td>
+        <td>{{ item.created_at|date:"d.m.Y H:i" }}</td>
+        <td class="table-actions">
+          <a class="btn btn-ghost" href="{% url 'posts:report_detail' item.id %}">Открыть</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Новых жалоб нет.</p>
+  {% endif %}
+</section>
+
+{% if user_can_manage_platform %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

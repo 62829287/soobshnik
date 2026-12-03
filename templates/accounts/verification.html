@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Верификация{% endblock %}
+{% block content %}
+<section class="panel auth-card" style="max-width:560px">
+  <h2 style="font-family:var(--font-display);margin-top:0">Верификация</h2>
+  <p class="muted">Укажите паспортные данные — их проверит поддержка.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="btn" type="submit" style="width:100%">Отправить</button>
+  </form>
+</section>
+{% endblock %}
