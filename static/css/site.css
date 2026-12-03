@@ -65,12 +65,15 @@ html[data-theme="dark"] {
 html {
   scroll-behavior: smooth;
   min-width: 360px;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
   min-width: 360px;
+  max-width: 100%;
   overflow-x: clip;
   color: var(--ink);
   font-family: var(--font-body);
@@ -470,14 +473,19 @@ html[data-theme="dark"] .landing-cta .landing-ghost {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
+  width: 100%;
+  max-width: 100%;
   min-height: 100vh;
+  overflow-x: clip;
 }
 
 .rail {
   position: sticky;
   top: 0;
+  width: 100%;
+  max-width: 100%;
   height: auto;
   padding: 0.55rem 1.15rem;
   background: linear-gradient(90deg, #102734, #0f2430 60%, #123543);
@@ -488,6 +496,7 @@ html[data-theme="dark"] .landing-cta .landing-ghost {
   gap: 0.85rem;
   z-index: 20;
   overflow-x: auto;
+  box-sizing: border-box;
 }
 
 .rail .brand {
@@ -603,17 +612,23 @@ html[data-theme="dark"] .landing-cta .landing-ghost {
   grid-template-columns: minmax(0, 1fr) var(--side-width);
   gap: 1.25rem;
   width: min(1320px, calc(100% - 2rem));
+  max-width: 100%;
+  min-width: 0;
   margin: 0 auto;
   padding: 1.25rem 0 3rem;
+  box-sizing: border-box;
 }
 
 .workspace.single {
   grid-template-columns: minmax(0, 1fr);
   width: min(920px, calc(100% - 2rem));
+  max-width: 100%;
 }
 
 .feed-column {
   width: min(var(--feed-width), 100%);
+  max-width: 100%;
+  min-width: 0;
   margin: 0 auto;
   display: grid;
   gap: 1rem;
@@ -691,7 +706,13 @@ html[data-theme="dark"] .landing-cta .landing-ghost {
   margin: 0 0 0.65rem;
 }
 
-.stack { display: grid; gap: 1rem; }
+.stack {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
 .muted { color: var(--muted); }
 
 .page-title {
@@ -870,6 +891,9 @@ html.is-page-loading body {
 .composer {
   display: grid;
   gap: 0.85rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   animation: rise 0.55s var(--ease) both;
 }
 
@@ -895,6 +919,10 @@ html.is-page-loading body {
 .post-card {
   display: grid;
   gap: 0.85rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
   animation: rise 0.55s var(--ease) both;
   transition: transform 0.2s var(--ease), border-color 0.2s var(--ease);
 }
@@ -1409,8 +1437,20 @@ html.is-page-loading body {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.55rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding-top: 0.2rem;
   border-top: 1px solid var(--line);
+}
+
+.post-actions > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.post-actions .btn {
+  max-width: 100%;
 }
 
 .post-delete-form {
@@ -2156,6 +2196,8 @@ select:focus {
 
 @media (max-width: 450px) {
   .rail {
+    width: 100%;
+    max-width: 100%;
     flex-wrap: wrap;
     row-gap: 0.35rem;
     padding: 0.4rem 0.5rem 0.45rem;
@@ -2176,12 +2218,15 @@ select:focus {
   .rail-nav {
     order: 3;
     flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
     justify-content: space-between;
     overflow: visible;
   }
 
   .rail-link {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
     justify-content: center;
     padding: 0.45rem 0.3rem;
   }
@@ -2798,7 +2843,31 @@ a.tag-chip:hover,
     gap: 0.45rem;
   }
 
-  .post-actions .btn { flex: 1; }
+  .composer,
+  .stack,
+  .page-title {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .composer-layout {
+    flex-wrap: wrap;
+  }
+
+  .post-actions .btn {
+    flex: 1 1 calc(50% - 0.55rem);
+    min-width: 0;
+    justify-content: center;
+  }
+
+  .post-actions .btn-report-post {
+    flex: 1 1 100%;
+  }
+
+  .btn-report-post {
+    font-size: 0.88rem;
+  }
 
   .post-delete-form {
     margin-left: 0;
