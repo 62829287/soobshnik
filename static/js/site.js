@@ -605,6 +605,84 @@
     });
   }
 
+  function initPageLoader() {
+    const loader = document.getElementById("page-loader");
+    if (!loader) return;
+
+    let visible = false;
+    let showTimer = 0;
+
+    const show = (message) => {
+      if (showTimer) window.clearTimeout(showTimer);
+      showTimer = window.setTimeout(() => {
+        loader.hidden = false;
+        loader.setAttribute("aria-hidden", "false");
+        const text = loader.querySelector(".page-loader__text");
+        if (text) text.textContent = message || "Загрузка…";
+        document.documentElement.classList.add("is-page-loading");
+        visible = true;
+      }, 120);
+    };
+
+    const hide = () => {
+      if (showTimer) {
+        window.clearTimeout(showTimer);
+        showTimer = 0;
+      }
+      loader.hidden = true;
+      loader.setAttribute("aria-hidden", "true");
+      document.documentElement.classList.remove("is-page-loading");
+      visible = false;
+    };
+
+    window.showPageLoader = show;
+    window.hidePageLoader = hide;
+
+    const shouldSkipLink = (anchor) => {
+      if (!anchor || anchor.getAttribute("data-no-loader") !== null) return true;
+      if (anchor.target && anchor.target !== "_self") return true;
+      if (anchor.hasAttribute("download")) return true;
+      const href = anchor.getAttribute("href");
+      if (!href || href.startsWith("#") || href.startsWith("javascript:")) return true;
+      try {
+        const url = new URL(anchor.href, window.location.href);
+        if (url.origin !== window.location.origin) return true;
+        if (
+          url.pathname === window.location.pathname &&
+          url.search === window.location.search &&
+          url.hash
+        ) {
+          return true;
+        }
+      } catch (err) {
+        return true;
+      }
+      return false;
+    };
+
+    document.addEventListener("click", (event) => {
+      if (event.defaultPrevented) return;
+      if (event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = event.target.closest("a[href]");
+      if (!anchor || shouldSkipLink(anchor)) return;
+      const custom = anchor.getAttribute("data-loading-text");
+      show(custom || "Загрузка…");
+    });
+
+    document.addEventListener("submit", (event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement)) return;
+      if (form.getAttribute("data-no-loader") !== null) return;
+      if (form.classList.contains("like-form")) return;
+      if (form.dataset.submitting === "blocked") return;
+      show(form.getAttribute("data-loading-text") || "Загрузка…");
+    });
+
+    window.addEventListener("pageshow", hide);
+    window.addEventListener("pagehide", hide);
+  }
+
   function initSubmitLock() {
     const shouldKeepLabel = (btn) =>
       btn.classList.contains("btn-like") ||
@@ -642,6 +720,7 @@
 
       form.addEventListener("submit", (event) => {
         if (form.dataset.submitting === "1") {
+          form.dataset.submitting = "blocked";
           event.preventDefault();
           return;
         }
@@ -659,6 +738,7 @@
     window.addEventListener("pageshow", (event) => {
       if (!event.persisted) return;
       document.querySelectorAll('form[method="post"]').forEach(unlock);
+      if (typeof window.hidePageLoader === "function") window.hidePageLoader();
     });
   }
 
@@ -709,6 +789,7 @@
   initMediaCarousels();
   initLightbox();
   initReportPrompt();
+  initPageLoader();
   initSubmitLock();
   initPresence();
   initJwtRefresh();

@@ -3,10 +3,10 @@
 {% block admin_content %}
 <div class="page-title">
   <h1>PostgreSQL — характеристики</h1>
-  <form method="get" class="actions" style="margin:0">
+  <form method="get" class="actions" style="margin:0" data-loading-text="Идет расчет...">
     <input type="number" name="iterations" value="{{ iterations }}" min="50" max="2000" step="50" style="width:110px" title="Итерации бенчмарка">
     <button class="btn" type="submit">Обновить + бенчмарк</button>
-    <a class="btn btn-ghost" href="{% url 'platform_admin:database' %}?benchmark=0">Только статистика</a>
+    <a class="btn btn-ghost" href="{% url 'platform_admin:database' %}?benchmark=0" data-loading-text="Загрузка статистики...">Только статистика</a>
   </form>
 </div>
 
