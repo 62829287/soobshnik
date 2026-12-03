@@ -21,46 +21,20 @@ _running = False
 
 
 def create_system_backup(*, note: str = "auto-daily", is_automatic: bool = True) -> DatabaseBackup:
-    backup_dir = Path(settings.BACKUP_DIR)
-    backup_dir.mkdir(parents=True, exist_ok=True)
-
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    prefix = "auto_" if is_automatic else "manual_"
-    file_name = f"soobshchnik_{prefix}{stamp}.sql"
-    file_path = backup_dir / file_name
-    json_path = file_path.with_suffix(".json")
-
-    record = DatabaseBackup.objects.create(
-        created_by=None,
-        file_name=file_name,
-        file_path=str(file_path),
-        status=DatabaseBackup.Status.PENDING,
+    record = services.create_database_backup(
+        user=None,
         note=note,
         is_automatic=is_automatic,
     )
-
-    try:
-
-        services._dump_to_paths(file_path, json_path)
-        record.file_size = file_path.stat().st_size if file_path.exists() else 0
-        if json_path.exists():
-            record.file_size += json_path.stat().st_size
-        record.status = DatabaseBackup.Status.SUCCESS
-        record.finished_at = timezone.now()
-        record.save(update_fields=["file_size", "status", "finished_at"])
+    if record.status == DatabaseBackup.Status.SUCCESS:
         log_action(
             action=AuditLog.Action.BACKUP,
-            message=f"Автобэкап: {file_name}" if is_automatic else f"Бэкап: {file_name}",
+            message=f"Автобэкап: {record.file_name}" if is_automatic else f"Бэкап: {record.file_name}",
             object_type="DatabaseBackup",
             object_id=record.id,
-            object_repr=file_name,
+            object_repr=record.file_name,
             details={"automatic": is_automatic, "note": note},
         )
-    except Exception as exc:
-        record.status = DatabaseBackup.Status.FAILED
-        record.error_message = str(exc)
-        record.finished_at = timezone.now()
-        record.save(update_fields=["status", "error_message", "finished_at"])
     return record
 
 

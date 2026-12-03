@@ -371,16 +371,47 @@ def backup_create(request):
 def backup_download(request, pk):
     backup = get_object_or_404(DatabaseBackup, pk=pk)
     path = Path(backup.file_path)
-    fmt = request.GET.get("format", "sql")
-    if fmt == "json":
-        path = path.with_suffix(".json")
     if not path.exists():
-        alt = Path(backup.file_path).with_suffix(".json")
-        if fmt != "json" and alt.exists():
-            path = alt
-        else:
-            raise Http404("Файл не найден")
+        raise Http404("Файл не найден")
     return FileResponse(path.open("rb"), as_attachment=True, filename=path.name)
+
+
+@superadmin_required
+@require_POST
+def backup_upload(request):
+    uploaded = request.FILES.get("backup_file")
+    note = request.POST.get("note", "")
+    do_restore = request.POST.get("do_restore") == "1"
+    confirm = request.POST.get("confirm", "")
+    if not uploaded:
+        messages.error(request, "Выберите ZIP-файл бэкапа")
+        return redirect("platform_admin:backups")
+    if do_restore and confirm != "RESTORE":
+        messages.error(request, "Для восстановления введите подтверждение: RESTORE")
+        return redirect("platform_admin:backups")
+    try:
+        if do_restore:
+            result = services.restore_uploaded_backup(
+                user=request.user,
+                uploaded_file=uploaded,
+                note=note,
+            )
+            messages.success(
+                request,
+                "Данные восстановлены из файла "
+                f"(#{result['backup_id']}). Страховочный бэкап #{result['safety_backup_id']}. "
+                f"{result['detail']}",
+            )
+        else:
+            backup = services.register_uploaded_backup(
+                user=request.user,
+                uploaded_file=uploaded,
+                note=note,
+            )
+            messages.success(request, f"Бэкап загружен на сервер: {backup.file_name}")
+    except Exception as exc:
+        messages.error(request, f"Ошибка загрузки: {exc}")
+    return redirect("platform_admin:backups")
 
 
 @superadmin_required

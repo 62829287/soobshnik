@@ -38,14 +38,8 @@ class DatabaseBackupViewSet(
     def download(self, request, pk=None):
         backup = self.get_object()
         path = Path(backup.file_path)
-        if request.query_params.get("format") == "json":
-            path = path.with_suffix(".json")
         if not path.exists():
-            alt = Path(backup.file_path).with_suffix(".json")
-            if alt.exists():
-                path = alt
-            else:
-                raise Http404("Файл бэкапа не найден")
+            raise Http404("Файл бэкапа не найден")
         return FileResponse(path.open("rb"), as_attachment=True, filename=path.name)
 
     @action(detail=True, methods=["post"])
@@ -66,3 +60,35 @@ class DatabaseBackupViewSet(
         except Exception as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(result)
+
+    @action(detail=False, methods=["post"], url_path="upload")
+    def upload(self, request):
+        uploaded = request.FILES.get("backup_file") or request.FILES.get("file")
+        if not uploaded:
+            return Response({"detail": "Передайте backup_file"}, status=status.HTTP_400_BAD_REQUEST)
+        note = request.data.get("note", "")
+        do_restore = str(request.data.get("do_restore", "")).lower() in {"1", "true", "yes"}
+        if do_restore and request.data.get("confirm") != "RESTORE":
+            return Response(
+                {"detail": "Передайте confirm=RESTORE"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            if do_restore:
+                result = services.restore_uploaded_backup(
+                    user=request.user,
+                    uploaded_file=uploaded,
+                    note=note,
+                )
+                return Response(result)
+            backup = services.register_uploaded_backup(
+                user=request.user,
+                uploaded_file=uploaded,
+                note=note,
+            )
+            return Response(
+                DatabaseBackupSerializer(backup, context={"request": request}).data,
+                status=status.HTTP_201_CREATED,
+            )
+        except Exception as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)

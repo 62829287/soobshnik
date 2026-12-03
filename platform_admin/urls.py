@@ -24,6 +24,7 @@ urlpatterns = [
     path("database/", views.database_metrics, name="database"),
     path("backups/", views.backup_list, name="backups"),
     path("backups/create/", views.backup_create, name="backup_create"),
+    path("backups/upload/", views.backup_upload, name="backup_upload"),
     path("backups/<int:pk>/download/", views.backup_download, name="backup_download"),
     path("backups/<int:pk>/restore/", views.backup_restore, name="backup_restore"),
     path("audit/", views.audit_list, name="audit"),

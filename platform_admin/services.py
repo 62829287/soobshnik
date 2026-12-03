@@ -1,85 +1,116 @@
-
 from __future__ import annotations
 
-import os
-import shutil
-import subprocess
+import json
+import zipfile
 from datetime import datetime
 from io import StringIO
 from pathlib import Path
 
 from django.conf import settings
-from django.core.management import call_command
+from django.core.files.uploadedfile import UploadedFile
+from django.db import connection, connections, transaction
 from django.utils import timezone
 
 from accounts.models import User
 
 from .models import DatabaseBackup
 
-
-def _db_settings() -> dict:
-    return settings.DATABASES["default"]
-
-
-def _pg_env() -> dict:
-    db = _db_settings()
-    env = os.environ.copy()
-    env["PGPASSWORD"] = str(db.get("PASSWORD") or "")
-    return env
+BACKUP_FORMAT_MARK = "SOOBSHCHNIK_DATA_BACKUP_V3"
+MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 
 
-def _write_django_json(json_path: Path) -> None:
-    buffer = StringIO()
-    call_command("dumpdata", "--natural-foreign", "--natural-primary", stdout=buffer)
-    json_path.write_text(buffer.getvalue(), encoding="utf-8")
-
-
-def _dump_to_paths(file_path: Path, json_path: Path) -> None:
-    db = _db_settings()
-    pg_dump = shutil.which("pg_dump")
-    if pg_dump:
-        cmd = [
-            pg_dump,
-            "-h",
-            str(db.get("HOST") or "127.0.0.1"),
-            "-p",
-            str(db.get("PORT") or "5432"),
-            "-U",
-            str(db.get("USER") or ""),
-            "-d",
-            str(db.get("NAME") or ""),
-            "-F",
-            "p",
-            "--clean",
-            "--if-exists",
-            "-f",
-            str(file_path),
-        ]
-        completed = subprocess.run(cmd, env=_pg_env(), capture_output=True, text=True, check=False)
-        if completed.returncode != 0:
-            raise RuntimeError(completed.stderr or completed.stdout or "pg_dump failed")
-    else:
-        file_path.write_text(
-            "-- Сообщник+ backup marker\n"
-            "-- Native SQL dump unavailable (pg_dump not found).\n"
-            f"-- Use sibling JSON for restore: {json_path.name}\n"
-            f"-- generated_at={timezone.now().isoformat()}\n",
-            encoding="utf-8",
+def _list_public_tables() -> list[str]:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT tablename
+            FROM pg_tables
+            WHERE schemaname = 'public'
+            ORDER BY tablename
+            """
         )
-    _write_django_json(json_path)
+        return [row[0] for row in cursor.fetchall()]
 
 
-def create_database_backup(*, user: User, note: str = "", is_automatic: bool = False) -> DatabaseBackup:
-    if not user.has_capability("can_manage_backups"):
+def _quote_ident(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _table_columns(cursor, table: str) -> list[str]:
+    cursor.execute(
+        """
+        SELECT a.attname
+        FROM pg_attribute a
+        JOIN pg_class c ON c.oid = a.attrelid
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relname = %s
+          AND a.attnum > 0
+          AND NOT a.attisdropped
+        ORDER BY a.attnum
+        """,
+        [table],
+    )
+    return [row[0] for row in cursor.fetchall()]
+
+
+def _sequence_resets(cursor) -> list[dict]:
+    cursor.execute(
+        """
+        SELECT
+            n.nspname || '.' || c.relname AS seq,
+            tc.relname AS tbl,
+            a.attname AS col
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_depend d ON d.objid = c.oid AND d.deptype IN ('a', 'i')
+        JOIN pg_class tc ON tc.oid = d.refobjid
+        JOIN pg_namespace tn ON tn.oid = tc.relnamespace
+        JOIN pg_attribute a
+            ON a.attrelid = tc.oid AND a.attnum = d.refobjsubid AND NOT a.attisdropped
+        WHERE c.relkind = 'S' AND n.nspname = 'public' AND tn.nspname = 'public'
+        ORDER BY 1
+        """
+    )
+    return [{"seq": seq, "table": tbl, "column": col} for seq, tbl, col in cursor.fetchall()]
+
+
+def _dump_zip(file_path: Path) -> None:
+    tables = _list_public_tables()
+    with zipfile.ZipFile(file_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        with connection.cursor() as cursor:
+            columns_map = {table: _table_columns(cursor, table) for table in tables}
+            meta = {
+                "format": BACKUP_FORMAT_MARK,
+                "generated_at": timezone.now().isoformat(),
+                "tables": tables,
+                "columns": columns_map,
+                "sequences": _sequence_resets(cursor),
+            }
+            zf.writestr("meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
+
+            for table in tables:
+                buffer = StringIO()
+                cursor.copy_expert(
+                    f"COPY {_quote_ident(table)} TO STDOUT WITH (FORMAT csv, NULL '\\N')",
+                    buffer,
+                )
+                zf.writestr(f"tables/{table}.csv", buffer.getvalue())
+
+
+def create_database_backup(*, user: User | None, note: str = "", is_automatic: bool = False) -> DatabaseBackup:
+    if user is not None and not user.has_capability("can_manage_backups"):
+        raise PermissionError("Недостаточно прав для создания бэкапа")
+    if user is None and not is_automatic:
         raise PermissionError("Недостаточно прав для создания бэкапа")
 
     backup_dir = Path(settings.BACKUP_DIR)
     backup_dir.mkdir(parents=True, exist_ok=True)
 
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    file_name = f"soobshchnik_{stamp}.sql"
+    prefix = "auto_" if is_automatic else ""
+    file_name = f"soobshchnik_{prefix}{stamp}.zip"
     file_path = backup_dir / file_name
-    json_path = file_path.with_suffix(".json")
 
     record = DatabaseBackup.objects.create(
         created_by=user,
@@ -91,19 +122,63 @@ def create_database_backup(*, user: User, note: str = "", is_automatic: bool = F
     )
 
     try:
-        _dump_to_paths(file_path, json_path)
+        connections.close_all()
+        _dump_zip(file_path)
         record.file_size = file_path.stat().st_size if file_path.exists() else 0
-        if json_path.exists():
-            record.file_size += json_path.stat().st_size
         record.status = DatabaseBackup.Status.SUCCESS
         record.finished_at = timezone.now()
         record.save(update_fields=["file_size", "status", "finished_at"])
     except Exception as exc:
         record.status = DatabaseBackup.Status.FAILED
-        record.error_message = str(exc)
+        record.error_message = str(exc)[:2000]
         record.finished_at = timezone.now()
         record.save(update_fields=["status", "error_message", "finished_at"])
+        file_path.unlink(missing_ok=True)
+    finally:
+        connections.close_all()
     return record
+
+
+def register_uploaded_backup(*, user: User, uploaded_file: UploadedFile, note: str = "") -> DatabaseBackup:
+    if not user.has_capability("can_manage_backups"):
+        raise PermissionError("Недостаточно прав для загрузки бэкапа")
+
+    original = (uploaded_file.name or "upload.zip").strip()
+    if not original.lower().endswith(".zip"):
+        raise ValueError("Нужен файл .zip нового формата бэкапа")
+    if uploaded_file.size and uploaded_file.size > MAX_UPLOAD_BYTES:
+        raise ValueError("Файл бэкапа слишком большой (лимит 100 МБ)")
+
+    backup_dir = Path(settings.BACKUP_DIR)
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    file_name = f"upload_{stamp}.zip"
+    file_path = backup_dir / file_name
+
+    try:
+        with file_path.open("wb") as out:
+            for chunk in uploaded_file.chunks():
+                out.write(chunk)
+        if file_path.stat().st_size > MAX_UPLOAD_BYTES:
+            raise ValueError("Файл бэкапа слишком большой (лимит 100 МБ)")
+        if not _is_v3_backup(file_path):
+            raise ValueError(
+                "Неверный формат. Загрузите ZIP-бэкап, скачанный из этой панели."
+            )
+    except Exception:
+        file_path.unlink(missing_ok=True)
+        raise
+
+    return DatabaseBackup.objects.create(
+        created_by=user,
+        file_name=file_name,
+        file_path=str(file_path),
+        file_size=file_path.stat().st_size,
+        status=DatabaseBackup.Status.SUCCESS,
+        note=note or f"загружен: {original}",
+        is_automatic=False,
+        finished_at=timezone.now(),
+    )
 
 
 def restore_database_backup(*, user: User, backup: DatabaseBackup, mode: str = "auto") -> dict:
@@ -112,11 +187,20 @@ def restore_database_backup(*, user: User, backup: DatabaseBackup, mode: str = "
     if backup.status != DatabaseBackup.Status.SUCCESS:
         raise ValueError("Можно восстанавливать только успешные бэкапы")
 
-    sql_path = Path(backup.file_path)
-    json_path = sql_path.with_suffix(".json")
-    if not sql_path.exists() and not json_path.exists():
-        raise FileNotFoundError("Файлы бэкапа не найдены на диске")
+    zip_path = Path(backup.file_path)
+    if zip_path.suffix.lower() != ".zip":
+        raise ValueError(
+            "Этот бэкап старого/опасного формата. Создайте новый бэкап (ZIP) и восстанавливайте его."
+        )
+    if not zip_path.exists():
+        raise FileNotFoundError("Файл бэкапа не найден на диске")
+    if not _is_v3_backup(zip_path):
+        raise ValueError(
+            "Этот бэкап старого/опасного формата. Создайте новый бэкап (ZIP) и восстанавливайте его."
+        )
 
+    if mode == "json":
+        raise ValueError("JSON-восстановление отключено. Используйте ZIP-бэкап.")
 
     safety = create_database_backup(
         user=user,
@@ -125,41 +209,36 @@ def restore_database_backup(*, user: User, backup: DatabaseBackup, mode: str = "
     if safety.status != DatabaseBackup.Status.SUCCESS:
         raise RuntimeError(f"Не удалось создать страховочный бэкап: {safety.error_message}")
 
-    chosen = mode
-    if chosen == "auto":
-        if _is_native_sql_dump(sql_path) and shutil.which("psql"):
-            chosen = "sql"
-        elif json_path.exists():
-            chosen = "json"
-        elif _is_native_sql_dump(sql_path):
-            raise RuntimeError("Найден SQL-дамп, но psql недоступен. Установите PostgreSQL client tools.")
-        else:
-            raise RuntimeError("Нет подходящего файла для восстановления (.json или SQL-дамп)")
-
-    if chosen == "sql":
-        detail = _restore_via_psql(sql_path)
-    elif chosen == "json":
-        if not json_path.exists():
-            raise FileNotFoundError("JSON-файл бэкапа отсутствует")
-        detail = _restore_via_loaddata(json_path)
-    else:
-        raise ValueError("Неизвестный режим восстановления")
+    try:
+        detail = _restore_zip(zip_path)
+    except Exception as exc:
+        safety_path = Path(safety.file_path)
+        if safety_path.exists() and _is_v3_backup(safety_path):
+            try:
+                _restore_zip(safety_path)
+                raise RuntimeError(
+                    f"Восстановление не удалось ({exc}). "
+                    f"Откатили на страховочный бэкап #{safety.id}."
+                ) from exc
+            except Exception as rollback_exc:
+                raise RuntimeError(
+                    f"Восстановление не удалось ({exc}). "
+                    f"Откат тоже не удался ({rollback_exc}). "
+                    "Накатите заново db/schema.sql и db/seed.sql."
+                ) from rollback_exc
+        raise
 
     return {
-        "method": chosen,
+        "method": "zip",
         "backup_id": backup.id,
         "safety_backup_id": safety.id,
         "detail": detail,
     }
 
 
-def _is_native_sql_dump(path: Path) -> bool:
-    if not path.exists() or path.stat().st_size < 64:
-        return False
-    head = path.read_text(encoding="utf-8", errors="ignore")[:400].lower()
-    if "use sibling json" in head or "dumpdata json wrapped" in head:
-        return False
-    return "postgresql" in head or "create table" in head or "copy " in head or "drop " in head
+def restore_uploaded_backup(*, user: User, uploaded_file: UploadedFile, note: str = "") -> dict:
+    backup = register_uploaded_backup(user=user, uploaded_file=uploaded_file, note=note)
+    return restore_database_backup(user=user, backup=backup, mode="zip")
 
 
 def _assert_backup_path(path: Path) -> Path:
@@ -167,40 +246,68 @@ def _assert_backup_path(path: Path) -> Path:
     resolved = path.resolve()
     if not str(resolved).startswith(str(backup_root)):
         raise PermissionError("Недопустимый путь к файлу бэкапа")
-    if resolved.suffix.lower() not in {".sql", ".json"}:
-        raise ValueError("Разрешены только .sql / .json бэкапы")
+    if resolved.suffix.lower() != ".zip":
+        raise ValueError("Разрешены только .zip бэкапы нового формата")
     return resolved
 
 
-def _restore_via_psql(sql_path: Path) -> str:
-    psql = shutil.which("psql")
-    if not psql:
-        raise RuntimeError("psql не найден")
-    sql_path = _assert_backup_path(sql_path)
-    db = _db_settings()
-    cmd = [
-        psql,
-        "-h",
-        str(db.get("HOST") or "127.0.0.1"),
-        "-p",
-        str(db.get("PORT") or "5432"),
-        "-U",
-        str(db.get("USER") or ""),
-        "-d",
-        str(db.get("NAME") or ""),
-        "-v",
-        "ON_ERROR_STOP=1",
-        "-f",
-        str(sql_path),
-    ]
-    completed = subprocess.run(cmd, env=_pg_env(), capture_output=True, text=True, check=False)
-    if completed.returncode != 0:
-        raise RuntimeError(completed.stderr or completed.stdout or "psql restore failed")
-    return "Восстановлено через psql из SQL-дампа"
+def _is_v3_backup(path: Path) -> bool:
+    if not path.exists() or path.suffix.lower() != ".zip":
+        return False
+    try:
+        with zipfile.ZipFile(path, "r") as zf:
+            meta = json.loads(zf.read("meta.json").decode("utf-8"))
+        return meta.get("format") == BACKUP_FORMAT_MARK
+    except Exception:
+        return False
 
 
-def _restore_via_loaddata(json_path: Path) -> str:
-    json_path = _assert_backup_path(json_path)
-    call_command("flush", interactive=False, allow_cascade=True)
-    call_command("loaddata", str(json_path))
-    return "Восстановлено через Django loaddata из JSON. Возможно потребуется повторный вход."
+def _restore_zip(zip_path: Path) -> str:
+    zip_path = _assert_backup_path(zip_path)
+    connections.close_all()
+
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        meta = json.loads(zf.read("meta.json").decode("utf-8"))
+        tables: list[str] = list(meta.get("tables") or [])
+        columns_map: dict[str, list[str]] = meta.get("columns") or {}
+        payloads: dict[str, str] = {}
+        for table in tables:
+            payloads[table] = zf.read(f"tables/{table}.csv").decode("utf-8")
+
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            live_tables = _list_public_tables()
+            for table in live_tables:
+                cursor.execute(f"ALTER TABLE {_quote_ident(table)} DISABLE TRIGGER USER")
+
+            if live_tables:
+                joined = ", ".join(_quote_ident(t) for t in live_tables)
+                cursor.execute(f"TRUNCATE TABLE {joined} RESTART IDENTITY CASCADE")
+
+            for table in tables:
+                if table not in live_tables:
+                    continue
+                cols = columns_map.get(table) or _table_columns(cursor, table)
+                col_sql = ", ".join(_quote_ident(c) for c in cols)
+                copy_sql = (
+                    f"COPY {_quote_ident(table)} ({col_sql}) "
+                    "FROM STDIN WITH (FORMAT csv, NULL '\\N')"
+                )
+                cursor.copy_expert(copy_sql, StringIO(payloads.get(table, "")))
+
+            for item in meta.get("sequences") or []:
+                seq = item["seq"]
+                tbl = item["table"]
+                col = item["column"]
+                cursor.execute(
+                    f"SELECT setval(%s, COALESCE((SELECT MAX({_quote_ident(col)}) "
+                    f"FROM {_quote_ident(tbl)}), 1), true)",
+                    [seq],
+                )
+
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+            for table in live_tables:
+                cursor.execute(f"ALTER TABLE {_quote_ident(table)} ENABLE TRIGGER USER")
+
+    connections.close_all()
+    return "Восстановлено из ZIP data-backup. Выйдите и войдите снова."
