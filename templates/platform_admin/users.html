@@ -10,7 +10,7 @@
   <table class="table">
     <thead>
       <tr>
-        <th>ID</th><th>Email</th><th>Логин</th><th>Роль</th><th>Почта</th><th>Вериф.</th><th>Активен</th><th class="table-actions"></th>
+        <th>ID</th><th>Email</th><th>Логин</th><th>Роль</th><th>Почта</th><th>Вериф.</th><th>Активен</th><th>Блок</th><th class="table-actions"></th>
       </tr>
     </thead>
     <tbody>
@@ -23,10 +23,11 @@
         <td>{% if u.is_email_confirmed %}да{% else %}нет{% endif %}</td>
         <td>{% if u.is_identity_verified %}да{% else %}нет{% endif %}</td>
         <td>{% if u.is_active %}да{% else %}нет{% endif %}</td>
+        <td>{% if u.is_blocked %}да{% else %}нет{% endif %}</td>
         <td class="table-actions"><a class="btn btn-ghost" href="{% url 'platform_admin:user_edit' u.id %}">Управлять</a></td>
       </tr>
       {% empty %}
-      <tr><td colspan="8" class="muted">Никого не найдено.</td></tr>
+      <tr><td colspan="9" class="muted">Никого не найдено.</td></tr>
       {% endfor %}
     </tbody>
   </table>

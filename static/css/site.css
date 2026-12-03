@@ -1846,6 +1846,11 @@ html.is-page-loading body {
   font-weight: 700;
 }
 
+.badge-danger {
+  background: var(--accent-soft);
+  color: var(--danger);
+}
+
 
 .community-row {
   display: grid;

@@ -24,6 +24,8 @@ from . import services
 
 
 def _post_auth_redirect(user):
+    if getattr(user, "is_blocked", False):
+        return "accounts:blocked"
     if user_can_use_app(user) or user.is_superuser:
         return "posts:feed"
     if not user.is_email_confirmed:
@@ -40,9 +42,24 @@ class UserLoginView(LoginView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        set_jwt_cookies(response, self.request.user)
-        touch_presence(self.request.user, force=True)
+        if not getattr(self.request.user, "is_blocked", False):
+            set_jwt_cookies(response, self.request.user)
+            touch_presence(self.request.user, force=True)
+        else:
+            clear_jwt_cookies(response)
         return response
+
+
+@login_required
+def blocked_account(request):
+    user = request.user
+    if not user.is_blocked:
+        return redirect(_post_auth_redirect(user))
+    return render(
+        request,
+        "accounts/blocked.html",
+        {"block_reason": user.block_reason or "не указана"},
+    )
 
 
 class UserLogoutView(LogoutView):
@@ -235,6 +252,7 @@ def profile_detail(request, username=None):
         .order_by("name")[:40]
     )
 
+    can_block = services.can_block_user(actor=request.user, target=user)
     return render(
         request,
         "accounts/profile.html",
@@ -245,8 +263,34 @@ def profile_detail(request, username=None):
             "user_communities": user_communities,
             "has_more": has_more,
             "next_before": personal_posts[-1].created_at.isoformat() if personal_posts and has_more else "",
+            "can_block_profile_user": can_block,
         },
     )
+
+
+@login_required
+@require_POST
+def user_block(request, username):
+    target = get_object_or_404(User.objects.select_related("role"), username=username)
+    reason = (request.POST.get("reason") or "").strip()
+    try:
+        services.block_user(actor=request.user, target=target, reason=reason)
+        messages.success(request, f"Пользователь @{target.username} заблокирован.")
+    except (PermissionError, ValueError) as exc:
+        messages.error(request, str(exc))
+    return redirect("accounts:user_profile", username=target.username)
+
+
+@login_required
+@require_POST
+def user_unblock(request, username):
+    target = get_object_or_404(User.objects.select_related("role"), username=username)
+    try:
+        services.unblock_user(actor=request.user, target=target)
+        messages.success(request, f"Пользователь @{target.username} разблокирован.")
+    except (PermissionError, ValueError) as exc:
+        messages.error(request, str(exc))
+    return redirect("accounts:user_profile", username=target.username)
 
 
 @login_required

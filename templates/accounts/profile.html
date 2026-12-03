@@ -13,10 +13,14 @@
       <div class="actions" style="margin:0">
         {% if profile_user.role %}<span class="badge">{{ profile_user.role.name }}</span>{% endif %}
         {% if profile_user.is_identity_verified %}<span class="badge">Верифицирован</span>{% endif %}
+        {% if profile_user.is_blocked %}<span class="badge badge-danger">Заблокирован</span>{% endif %}
       </div>
     </div>
   </div>
   {% if profile_user.bio %}<p class="post-body">{{ profile_user.bio }}</p>{% endif %}
+  {% if profile_user.is_blocked and profile_user.block_reason %}
+  <p class="muted" style="margin:.75rem 0 0">Причина блокировки: {{ profile_user.block_reason }}</p>
+  {% endif %}
   {% if profile_user == user %}
   <div class="actions">
     <a class="btn" href="{% url 'accounts:profile_edit' %}">Редактировать профиль</a>
@@ -25,6 +29,26 @@
       <a class="btn btn-ghost" href="{% url 'accounts:confirm_email' %}">Подтвердить почту</a>
     {% elif not user.is_identity_verified %}
       <a class="btn btn-ghost" href="{% url 'accounts:verification' %}">Верификация</a>
+    {% endif %}
+  </div>
+  {% elif can_block_profile_user %}
+  <div class="actions" style="margin-top:1rem">
+    {% if profile_user.is_blocked %}
+    <form method="post" action="{% url 'accounts:user_unblock' profile_user.username %}" data-confirm="Разблокировать пользователя?">
+      {% csrf_token %}
+      <button class="btn" type="submit">Разблокировать</button>
+    </form>
+    {% else %}
+    <details class="restore-box">
+      <summary class="btn btn-danger">Заблокировать</summary>
+      <form method="post" action="{% url 'accounts:user_block' profile_user.username %}" class="restore-form" data-loading-text="Блокируем…">
+        {% csrf_token %}
+        <label>Причина блокировки
+          <textarea name="reason" rows="3" required placeholder="Укажите причину" maxlength="1000"></textarea>
+        </label>
+        <button class="btn btn-danger" type="submit">Подтвердить блокировку</button>
+      </form>
+    </details>
     {% endif %}
   </div>
   {% endif %}

@@ -13,6 +13,28 @@
       <button class="btn" type="submit">Сохранить</button>
     </div>
   </form>
+  {% if edited_user.id != user.id %}
+  <div style="margin-top:1rem">
+    {% if edited_user.is_blocked %}
+    <p class="muted">Заблокирован{% if edited_user.block_reason %}: {{ edited_user.block_reason }}{% endif %}</p>
+    <form method="post" action="{% url 'platform_admin:user_unblock' edited_user.id %}" data-confirm="Разблокировать пользователя?">
+      {% csrf_token %}
+      <button class="btn" type="submit">Разблокировать</button>
+    </form>
+    {% else %}
+    <details class="restore-box">
+      <summary class="btn btn-danger">Заблокировать</summary>
+      <form method="post" action="{% url 'platform_admin:user_block' edited_user.id %}" class="restore-form" data-loading-text="Блокируем…">
+        {% csrf_token %}
+        <label>Причина блокировки
+          <textarea name="reason" rows="3" required placeholder="Укажите причину" maxlength="1000"></textarea>
+        </label>
+        <button class="btn btn-danger" type="submit">Подтвердить блокировку</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  {% endif %}
   {% if edited_user.id != user.id and not edited_user.is_superuser %}
   <form method="post" action="{% url 'platform_admin:user_delete' edited_user.id %}" style="margin-top:1rem" data-confirm="Удалить пользователя навсегда?">
     {% csrf_token %}

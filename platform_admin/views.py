@@ -169,6 +169,35 @@ def user_delete(request, pk):
 
 
 @superadmin_required
+@require_POST
+def user_block(request, pk):
+    from accounts import services as account_services
+
+    user_obj = get_object_or_404(User.objects.select_related("role"), pk=pk)
+    reason = (request.POST.get("reason") or "").strip()
+    try:
+        account_services.block_user(actor=request.user, target=user_obj, reason=reason)
+        messages.success(request, f"Пользователь @{user_obj.username} заблокирован.")
+    except (PermissionError, ValueError) as exc:
+        messages.error(request, str(exc))
+    return redirect("platform_admin:user_edit", pk=pk)
+
+
+@superadmin_required
+@require_POST
+def user_unblock(request, pk):
+    from accounts import services as account_services
+
+    user_obj = get_object_or_404(User.objects.select_related("role"), pk=pk)
+    try:
+        account_services.unblock_user(actor=request.user, target=user_obj)
+        messages.success(request, f"Пользователь @{user_obj.username} разблокирован.")
+    except (PermissionError, ValueError) as exc:
+        messages.error(request, str(exc))
+    return redirect("platform_admin:user_edit", pk=pk)
+
+
+@superadmin_required
 def role_list(request):
     roles = Role.objects.annotate(users_count=Count("users")).order_by("id")
     return render(request, "platform_admin/roles.html", {"roles": roles})

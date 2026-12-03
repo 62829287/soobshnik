@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Аккаунт заблокирован — Сообщник+{% endblock %}
+{% block content %}
+<section class="panel auth-card">
+  <h2 style="font-family:var(--font-display);letter-spacing:-.03em;margin-top:0">Аккаунт заблокирован</h2>
+  <p class="post-body" style="margin:0 0 1.25rem">
+    Вы были заблокированы по причине: {{ block_reason|default:"не указана" }}
+  </p>
+  <form method="post" action="{% url 'accounts:logout' %}" data-no-loader>
+    {% csrf_token %}
+    <button class="btn btn-danger" type="submit" style="width:100%">Выйти</button>
+  </form>
+</section>
+{% endblock %}

@@ -224,3 +224,63 @@ def update_profile(
         profile.background = background
     profile.save()
     return profile
+
+
+def actor_can_moderate_users(actor: User) -> bool:
+    if not actor or not actor.is_authenticated:
+        return False
+    if actor.is_blocked:
+        return False
+    return bool(
+        actor.is_superuser
+        or actor.has_capability("can_moderate_content")
+        or actor.has_capability("can_manage_roles")
+    )
+
+
+def actor_is_full_admin(actor: User) -> bool:
+    return bool(actor.is_superuser or actor.has_capability("can_manage_roles"))
+
+
+def can_block_user(*, actor: User, target: User) -> bool:
+    if not actor_can_moderate_users(actor):
+        return False
+    if not target or not target.pk:
+        return False
+    if actor.pk == target.pk:
+        return False
+    if target.is_superuser and not actor.is_superuser:
+        return False
+    if not actor_is_full_admin(actor) and target.is_moderation_protected():
+        return False
+    return True
+
+
+def can_unblock_user(*, actor: User, target: User) -> bool:
+    return can_block_user(actor=actor, target=target)
+
+
+def block_user(*, actor: User, target: User, reason: str) -> User:
+    if not can_block_user(actor=actor, target=target):
+        raise PermissionError("Недостаточно прав для блокировки этого пользователя")
+    cleaned = (reason or "").strip()
+    if not cleaned:
+        raise ValueError("Укажите причину блокировки")
+    if len(cleaned) > 1000:
+        raise ValueError("Причина слишком длинная")
+    target.is_blocked = True
+    target.block_reason = cleaned
+    target.blocked_at = timezone.now()
+    target.blocked_by = actor
+    target.save(update_fields=["is_blocked", "block_reason", "blocked_at", "blocked_by"])
+    return target
+
+def unblock_user(*, actor: User, target: User) -> User:
+    if not can_unblock_user(actor=actor, target=target):
+        raise PermissionError("Недостаточно прав для разблокировки этого пользователя")
+    target.is_blocked = False
+    target.block_reason = ""
+    target.blocked_at = None
+    target.blocked_by = None
+    target.save(update_fields=["is_blocked", "block_reason", "blocked_at", "blocked_by"])
+    return target

@@ -111,6 +111,16 @@ class User(AbstractUser):
     is_email_confirmed = models.BooleanField(default=False)
     is_identity_verified = models.BooleanField(default=False)
     last_seen_at = models.DateTimeField(null=True, blank=True)
+    is_blocked = models.BooleanField(default=False)
+    block_reason = models.TextField(blank=True, default="")
+    blocked_at = models.DateTimeField(null=True, blank=True)
+    blocked_by = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="blocked_users",
+    )
 
     objects = UserManager()
 
@@ -154,7 +164,11 @@ class User(AbstractUser):
 
     @property
     def can_use_app(self) -> bool:
-        return self.is_email_confirmed and self.is_identity_verified
+        return (
+            self.is_email_confirmed
+            and self.is_identity_verified
+            and not self.is_blocked
+        )
 
     def has_role(self, code: str) -> bool:
         return bool(self.role and self.role.code == code)
@@ -165,6 +179,17 @@ class User(AbstractUser):
         if not self.role:
             return False
         return bool(getattr(self.role, flag, False))
+
+    def is_moderation_protected(self) -> bool:
+        if self.is_superuser:
+            return True
+        if self.has_role(settings.ROLE_SUPERADMIN):
+            return True
+        if self.has_role(settings.ROLE_MODERATOR):
+            return True
+        if self.has_capability("can_manage_roles"):
+            return True
+        return False
 
 
 class Profile(models.Model):
