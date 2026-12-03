@@ -78,6 +78,7 @@ ACTION_MAP: dict[str, tuple[str, str]] = {
     "platform_admin:backup_create": (AuditLog.Action.BACKUP, "Создание бэкапа"),
     "platform_admin:backup_upload": (AuditLog.Action.BACKUP, "Загрузка бэкапа"),
     "platform_admin:backup_restore": (AuditLog.Action.RESTORE, "Восстановление из бэкапа"),
+    "platform_admin:backup_delete": (AuditLog.Action.DELETE, "Удаление бэкапа"),
     "platform_admin:archive_run": (AuditLog.Action.ARCHIVE, "Архивация старых данных"),
     "platform_admin:user_edit": (AuditLog.Action.UPDATE, "Изменение пользователя (админ)"),
     "platform_admin:user_delete": (AuditLog.Action.DELETE, "Удаление пользователя"),

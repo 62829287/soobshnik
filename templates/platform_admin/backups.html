@@ -18,19 +18,12 @@
 
 <section class="panel">
   <h2 class="panel-title">Загрузить ZIP с компьютера</h2>
-  <form method="post" action="{% url 'platform_admin:backup_upload' %}" enctype="multipart/form-data" class="restore-form" data-loading-text="Обрабатываем бэкап…">
+  <form method="post" action="{% url 'platform_admin:backup_upload' %}" enctype="multipart/form-data" class="restore-form" data-loading-text="Загружаем бэкап…">
     {% csrf_token %}
     <label>Файл .zip
       <input type="file" name="backup_file" accept=".zip,application/zip" required>
     </label>
     <input type="text" name="note" placeholder="Заметка (необязательно)" style="max-width:280px">
-    <label class="check-row">
-      <input type="checkbox" name="do_restore" value="1" id="upload-do-restore">
-      Сразу восстановить данные из этого файла
-    </label>
-    <label id="upload-confirm-wrap" hidden>Введите RESTORE
-      <input type="text" name="confirm" placeholder="RESTORE" autocomplete="off">
-    </label>
     <div class="actions">
       <button class="btn" type="submit">Загрузить</button>
     </div>
@@ -67,8 +60,8 @@
         </td>
         <td>{{ b.created_at }}</td>
         <td>
-          {% if b.status == "success" %}
           <div class="backup-actions">
+            {% if b.status == "success" %}
             <a class="btn btn-ghost" href="{% url 'platform_admin:backup_download' b.id %}" download data-no-loader>Скачать</a>
             <details class="restore-box">
               <summary class="btn btn-danger">Восстановить</summary>
@@ -82,8 +75,12 @@
                 <button class="btn btn-danger" type="submit">Подтвердить восстановление</button>
               </form>
             </details>
+            {% endif %}
+            <form method="post" action="{% url 'platform_admin:backup_delete' b.id %}" data-confirm="Удалить бэкап {{ b.file_name }}?">
+              {% csrf_token %}
+              <button class="btn btn-ghost" type="submit">Удалить</button>
+            </form>
           </div>
-          {% endif %}
         </td>
       </tr>
       {% empty %}
@@ -92,18 +89,4 @@
     </tbody>
   </table>
 </section>
-<script>
-(function () {
-  var box = document.getElementById("upload-do-restore");
-  var wrap = document.getElementById("upload-confirm-wrap");
-  if (!box || !wrap) return;
-  var input = wrap.querySelector('input[name="confirm"]');
-  function sync() {
-    wrap.hidden = !box.checked;
-    if (input) input.required = box.checked;
-  }
-  box.addEventListener("change", sync);
-  sync();
-})();
-</script>
 {% endblock %}

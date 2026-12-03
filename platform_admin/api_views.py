@@ -67,20 +67,7 @@ class DatabaseBackupViewSet(
         if not uploaded:
             return Response({"detail": "Передайте backup_file"}, status=status.HTTP_400_BAD_REQUEST)
         note = request.data.get("note", "")
-        do_restore = str(request.data.get("do_restore", "")).lower() in {"1", "true", "yes"}
-        if do_restore and request.data.get("confirm") != "RESTORE":
-            return Response(
-                {"detail": "Передайте confirm=RESTORE"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
         try:
-            if do_restore:
-                result = services.restore_uploaded_backup(
-                    user=request.user,
-                    uploaded_file=uploaded,
-                    note=note,
-                )
-                return Response(result)
             backup = services.register_uploaded_backup(
                 user=request.user,
                 uploaded_file=uploaded,
@@ -92,3 +79,12 @@ class DatabaseBackupViewSet(
             )
         except Exception as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=["post", "delete"])
+    def remove(self, request, pk=None):
+        backup = self.get_object()
+        try:
+            services.delete_database_backup(user=request.user, backup=backup)
+        except Exception as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(status=status.HTTP_204_NO_CONTENT)

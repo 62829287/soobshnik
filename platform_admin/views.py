@@ -344,6 +344,11 @@ def database_metrics(request):
 
 @superadmin_required
 def backup_list(request):
+    if DatabaseBackup.objects.filter(
+        status=DatabaseBackup.Status.PENDING,
+        file_size=0,
+    ).exists():
+        services._resync_backup_registry()
     backups = DatabaseBackup.objects.select_related("created_by").all()[:100]
     return render(
         request,
@@ -381,34 +386,16 @@ def backup_download(request, pk):
 def backup_upload(request):
     uploaded = request.FILES.get("backup_file")
     note = request.POST.get("note", "")
-    do_restore = request.POST.get("do_restore") == "1"
-    confirm = request.POST.get("confirm", "")
     if not uploaded:
         messages.error(request, "Выберите ZIP-файл бэкапа")
         return redirect("platform_admin:backups")
-    if do_restore and confirm != "RESTORE":
-        messages.error(request, "Для восстановления введите подтверждение: RESTORE")
-        return redirect("platform_admin:backups")
     try:
-        if do_restore:
-            result = services.restore_uploaded_backup(
-                user=request.user,
-                uploaded_file=uploaded,
-                note=note,
-            )
-            messages.success(
-                request,
-                "Данные восстановлены из файла "
-                f"(#{result['backup_id']}). Страховочный бэкап #{result['safety_backup_id']}. "
-                f"{result['detail']}",
-            )
-        else:
-            backup = services.register_uploaded_backup(
-                user=request.user,
-                uploaded_file=uploaded,
-                note=note,
-            )
-            messages.success(request, f"Бэкап загружен на сервер: {backup.file_name}")
+        backup = services.register_uploaded_backup(
+            user=request.user,
+            uploaded_file=uploaded,
+            note=note,
+        )
+        messages.success(request, f"Бэкап загружен на сервер: {backup.file_name}")
     except Exception as exc:
         messages.error(request, f"Ошибка загрузки: {exc}")
     return redirect("platform_admin:backups")
@@ -425,14 +412,27 @@ def backup_restore(request, pk):
         return redirect("platform_admin:backups")
     try:
         result = services.restore_database_backup(user=request.user, backup=backup, mode=mode)
+        safety_id = result.get("safety_backup_id")
+        safety_note = f"Страховочный бэкап #{safety_id}. " if safety_id else ""
         messages.success(
             request,
-            "Данные восстановлены "
-            f"({result['method']}). Страховочный бэкап #{result['safety_backup_id']}. "
-            f"{result['detail']}",
+            f"Данные восстановлены ({result['method']}). {safety_note}{result['detail']}",
         )
     except Exception as exc:
         messages.error(request, f"Ошибка восстановления: {exc}")
+    return redirect("platform_admin:backups")
+
+
+@superadmin_required
+@require_POST
+def backup_delete(request, pk):
+    backup = get_object_or_404(DatabaseBackup, pk=pk)
+    name = backup.file_name
+    try:
+        services.delete_database_backup(user=request.user, backup=backup)
+        messages.success(request, f"Бэкап удалён: {name}")
+    except Exception as exc:
+        messages.error(request, f"Ошибка удаления: {exc}")
     return redirect("platform_admin:backups")
 
 

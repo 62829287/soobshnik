@@ -27,6 +27,7 @@ urlpatterns = [
     path("backups/upload/", views.backup_upload, name="backup_upload"),
     path("backups/<int:pk>/download/", views.backup_download, name="backup_download"),
     path("backups/<int:pk>/restore/", views.backup_restore, name="backup_restore"),
+    path("backups/<int:pk>/delete/", views.backup_delete, name="backup_delete"),
     path("audit/", views.audit_list, name="audit"),
     path("archives/", views.archive_list, name="archives"),
     path("archives/run/", views.archive_run, name="archive_run"),

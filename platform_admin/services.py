@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import zipfile
 from datetime import datetime
 from io import StringIO
@@ -17,6 +18,7 @@ from .models import DatabaseBackup
 
 BACKUP_FORMAT_MARK = "SOOBSHCHNIK_DATA_BACKUP_V3"
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+BACKUP_REGISTRY_TABLE = "platform_admin_databasebackup"
 
 
 def _list_public_tables() -> list[str]:
@@ -30,6 +32,10 @@ def _list_public_tables() -> list[str]:
             """
         )
         return [row[0] for row in cursor.fetchall()]
+
+
+def _list_dump_tables() -> list[str]:
+    return [table for table in _list_public_tables() if table != BACKUP_REGISTRY_TABLE]
 
 
 def _quote_ident(name: str) -> str:
@@ -76,16 +82,21 @@ def _sequence_resets(cursor) -> list[dict]:
 
 
 def _dump_zip(file_path: Path) -> None:
-    tables = _list_public_tables()
+    tables = _list_dump_tables()
     with zipfile.ZipFile(file_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         with connection.cursor() as cursor:
             columns_map = {table: _table_columns(cursor, table) for table in tables}
+            sequences = [
+                item
+                for item in _sequence_resets(cursor)
+                if item["table"] != BACKUP_REGISTRY_TABLE
+            ]
             meta = {
                 "format": BACKUP_FORMAT_MARK,
                 "generated_at": timezone.now().isoformat(),
                 "tables": tables,
                 "columns": columns_map,
-                "sequences": _sequence_resets(cursor),
+                "sequences": sequences,
             }
             zf.writestr("meta.json", json.dumps(meta, ensure_ascii=False, indent=2))
 
@@ -98,6 +109,26 @@ def _dump_zip(file_path: Path) -> None:
                 zf.writestr(f"tables/{table}.csv", buffer.getvalue())
 
 
+def _resync_backup_registry() -> None:
+    backup_dir = Path(settings.BACKUP_DIR)
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    DatabaseBackup.objects.all().delete()
+
+    for zip_path in sorted(backup_dir.glob("*.zip"), key=lambda p: p.stat().st_mtime):
+        if not _is_v3_backup(zip_path):
+            continue
+        DatabaseBackup.objects.create(
+            created_by=None,
+            file_name=zip_path.name,
+            file_path=str(zip_path.resolve()),
+            file_size=zip_path.stat().st_size,
+            status=DatabaseBackup.Status.SUCCESS,
+            note="файл на диске",
+            is_automatic=zip_path.name.startswith("soobshchnik_auto_"),
+            finished_at=timezone.now(),
+        )
+
+
 def create_database_backup(*, user: User | None, note: str = "", is_automatic: bool = False) -> DatabaseBackup:
     if user is not None and not user.has_capability("can_manage_backups"):
         raise PermissionError("Недостаточно прав для создания бэкапа")
@@ -107,33 +138,40 @@ def create_database_backup(*, user: User | None, note: str = "", is_automatic: b
     backup_dir = Path(settings.BACKUP_DIR)
     backup_dir.mkdir(parents=True, exist_ok=True)
 
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     prefix = "auto_" if is_automatic else ""
     file_name = f"soobshchnik_{prefix}{stamp}.zip"
     file_path = backup_dir / file_name
-
-    record = DatabaseBackup.objects.create(
-        created_by=user,
-        file_name=file_name,
-        file_path=str(file_path),
-        status=DatabaseBackup.Status.PENDING,
-        note=note,
-        is_automatic=is_automatic,
-    )
+    if file_path.exists():
+        file_name = f"soobshchnik_{prefix}{stamp}_{os.getpid()}.zip"
+        file_path = backup_dir / file_name
 
     try:
         connections.close_all()
         _dump_zip(file_path)
-        record.file_size = file_path.stat().st_size if file_path.exists() else 0
-        record.status = DatabaseBackup.Status.SUCCESS
-        record.finished_at = timezone.now()
-        record.save(update_fields=["file_size", "status", "finished_at"])
+        record = DatabaseBackup.objects.create(
+            created_by=user,
+            file_name=file_name,
+            file_path=str(file_path.resolve()),
+            file_size=file_path.stat().st_size,
+            status=DatabaseBackup.Status.SUCCESS,
+            note=note,
+            is_automatic=is_automatic,
+            finished_at=timezone.now(),
+        )
     except Exception as exc:
-        record.status = DatabaseBackup.Status.FAILED
-        record.error_message = str(exc)[:2000]
-        record.finished_at = timezone.now()
-        record.save(update_fields=["status", "error_message", "finished_at"])
         file_path.unlink(missing_ok=True)
+        record = DatabaseBackup.objects.create(
+            created_by=user,
+            file_name=file_name,
+            file_path=str(file_path),
+            file_size=0,
+            status=DatabaseBackup.Status.FAILED,
+            note=note,
+            is_automatic=is_automatic,
+            error_message=str(exc)[:2000],
+            finished_at=timezone.now(),
+        )
     finally:
         connections.close_all()
     return record
@@ -151,9 +189,12 @@ def register_uploaded_backup(*, user: User, uploaded_file: UploadedFile, note: s
 
     backup_dir = Path(settings.BACKUP_DIR)
     backup_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     file_name = f"upload_{stamp}.zip"
     file_path = backup_dir / file_name
+    if file_path.exists():
+        file_name = f"upload_{stamp}_{os.getpid()}.zip"
+        file_path = backup_dir / file_name
 
     try:
         with file_path.open("wb") as out:
@@ -202,23 +243,25 @@ def restore_database_backup(*, user: User, backup: DatabaseBackup, mode: str = "
     if mode == "json":
         raise ValueError("JSON-восстановление отключено. Используйте ZIP-бэкап.")
 
+    target_name = zip_path.name
     safety = create_database_backup(
         user=user,
-        note=f"auto-before-restore#{backup.id}",
+        note=f"auto-before-restore:{target_name}",
     )
     if safety.status != DatabaseBackup.Status.SUCCESS:
         raise RuntimeError(f"Не удалось создать страховочный бэкап: {safety.error_message}")
+    safety_name = Path(safety.file_path).name
 
     try:
         detail = _restore_zip(zip_path)
     except Exception as exc:
-        safety_path = Path(safety.file_path)
+        safety_path = Path(settings.BACKUP_DIR) / safety_name
         if safety_path.exists() and _is_v3_backup(safety_path):
             try:
                 _restore_zip(safety_path)
                 raise RuntimeError(
                     f"Восстановление не удалось ({exc}). "
-                    f"Откатили на страховочный бэкап #{safety.id}."
+                    f"Откатили на страховочный бэкап {safety_name}."
                 ) from exc
             except Exception as rollback_exc:
                 raise RuntimeError(
@@ -228,17 +271,36 @@ def restore_database_backup(*, user: User, backup: DatabaseBackup, mode: str = "
                 ) from rollback_exc
         raise
 
+    restored = DatabaseBackup.objects.filter(file_name=target_name).first()
+    safety_record = DatabaseBackup.objects.filter(file_name=safety_name).first()
     return {
         "method": "zip",
-        "backup_id": backup.id,
-        "safety_backup_id": safety.id,
+        "backup_id": restored.id if restored else None,
+        "safety_backup_id": safety_record.id if safety_record else None,
         "detail": detail,
     }
+
 
 
 def restore_uploaded_backup(*, user: User, uploaded_file: UploadedFile, note: str = "") -> dict:
     backup = register_uploaded_backup(user=user, uploaded_file=uploaded_file, note=note)
     return restore_database_backup(user=user, backup=backup, mode="zip")
+
+
+def delete_database_backup(*, user: User, backup: DatabaseBackup) -> None:
+    if not user.has_capability("can_manage_backups"):
+        raise PermissionError("Недостаточно прав для удаления бэкапа")
+
+    path = Path(backup.file_path)
+    backup_root = Path(settings.BACKUP_DIR).resolve()
+    try:
+        resolved = path.resolve()
+        if str(resolved).startswith(str(backup_root)) and resolved.exists():
+            resolved.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+    backup.delete()
 
 
 def _assert_backup_path(path: Path) -> Path:
@@ -285,6 +347,8 @@ def _restore_zip(zip_path: Path) -> str:
                 cursor.execute(f"TRUNCATE TABLE {joined} RESTART IDENTITY CASCADE")
 
             for table in tables:
+                if table == BACKUP_REGISTRY_TABLE:
+                    continue
                 if table not in live_tables:
                     continue
                 cols = columns_map.get(table) or _table_columns(cursor, table)
@@ -296,6 +360,8 @@ def _restore_zip(zip_path: Path) -> str:
                 cursor.copy_expert(copy_sql, StringIO(payloads.get(table, "")))
 
             for item in meta.get("sequences") or []:
+                if item.get("table") == BACKUP_REGISTRY_TABLE:
+                    continue
                 seq = item["seq"]
                 tbl = item["table"]
                 col = item["column"]
@@ -310,4 +376,5 @@ def _restore_zip(zip_path: Path) -> str:
                 cursor.execute(f"ALTER TABLE {_quote_ident(table)} ENABLE TRIGGER USER")
 
     connections.close_all()
+    _resync_backup_registry()
     return "Восстановлено из ZIP data-backup. Выйдите и войдите снова."
