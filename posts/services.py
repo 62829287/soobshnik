@@ -182,6 +182,7 @@ def annotate_can_delete(user: User, posts) -> list:
             PostReport.objects.filter(
                 reporter=user,
                 post_id__in=post_ids,
+                status=PostReport.Status.PENDING,
             ).values_list("post_id", flat=True)
         )
 
@@ -223,7 +224,15 @@ def report_post(*, user: User, post, reason: str = "") -> tuple[PostReport, bool
         raise ValueError("Укажите причину жалобы")
     existing = PostReport.objects.filter(post_id=post.id, reporter=user).first()
     if existing:
-        return existing, False
+        if existing.status == PostReport.Status.PENDING:
+            return existing, False
+        # Прошлая жалоба уже рассмотрена — открываем её заново.
+        existing.reason = reason_text
+        existing.status = PostReport.Status.PENDING
+        existing.reviewer = None
+        existing.reviewed_at = None
+        existing.save(update_fields=["reason", "status", "reviewer", "reviewed_at"])
+        return existing, True
     report = PostReport.objects.create(
         post_id=post.id,
         reporter=user,
